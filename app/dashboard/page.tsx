@@ -1,33 +1,85 @@
 "use client";
 
-import { motion } from "framer-motion";
-import {
-    Briefcase,
-    Clock,
-    Sparkles,
-    TrendingUp,
-    CheckCircle2,
-    ArrowUpRight,
-    ExternalLink,
-    Calendar,
-    Zap,
-    MoreVertical,
-    Search,
-    MapPin,
-    DollarSign
-} from "lucide-react";
-import { cn } from "@/app/lib/utils";
-import { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-
+import Link from "next/link";
+import {
+    Sparkles,
+    Plus,
+    Download,
+    Mail,
+    FileText,
+    Check,
+    PenLine,
+    Briefcase,
+    Bell,
+    AlertTriangle,
+    Info,
+    CalendarDays,
+    ChevronRight,
+} from "lucide-react";
+import api from "@/app/lib/api";
+import { cn } from "@/app/lib/utils";
+import { CHROME_STORE_URL, EXTENSION_FLAG_KEY } from "@/app/lib/constants";
+import { nextStep, parseDay } from "@/app/lib/jobs";
 import { useAuthStore } from "@/app/store/authStore";
-import { useJobStore } from "@/app/store/jobStore";
+import { useJobStore, type JobApplication } from "@/app/store/jobStore";
+import { useNotificationStore } from "@/app/store/notificationStore";
+import {
+    Button,
+    Card,
+    CardHead,
+    Chip,
+    CompanyMark,
+    EmptyState,
+    Progress,
+    Segmented,
+    StageChip,
+    stageBar,
+} from "@/components/dashboard/ui";
+
+const EXT_KEY = EXTENSION_FLAG_KEY;
+
+function greeting(date: Date) {
+    const h = date.getHours();
+    if (h < 12) return "Good morning";
+    if (h < 18) return "Good afternoon";
+    return "Good evening";
+}
+
+function startOfWeek(d: Date) {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x;
+}
+
+function timeAgo(value: string) {
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return "";
+    const s = (Date.now() - d.getTime()) / 1000;
+    if (s < 60) return "now";
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+    if (s < 172800) return "Yesterday";
+    if (s < 604800) return d.toLocaleDateString(undefined, { weekday: "short" });
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
 
 export default function DashboardPage() {
-    const { user, isLoggedIn, token, _hasHydrated } = useAuthStore();
-    const { jobs, stats, fetchJobs, isLoading } = useJobStore();
     const router = useRouter();
-    const [userName, setUserName] = useState("Pro User");
+    const { user, isLoggedIn, token, _hasHydrated } = useAuthStore();
+    const { stats, fetchStats } = useJobStore();
+    const { notifications, fetchNotifications } = useNotificationStore();
+
+    const [jobs, setJobs] = useState<JobApplication[]>([]);
+    const [loadingJobs, setLoadingJobs] = useState(true);
+    const [hasCv, setHasCv] = useState<boolean | null>(null);
+    const [extensionAdded, setExtensionAdded] = useState(true);
+    const [showSteps, setShowSteps] = useState(false);
+    const [tableFilter, setTableFilter] = useState<"all" | "applied" | "interview" | "offer">("all");
+    const [chartView, setChartView] = useState<"chart" | "table">("chart");
+    const [now, setNow] = useState<Date | null>(null);
 
     useEffect(() => {
         if (!_hasHydrated) return;
@@ -35,335 +87,501 @@ export default function DashboardPage() {
             router.push("/login");
             return;
         }
-        fetchJobs();
-        const firstName = String(user?.name ?? '').trim().split(/\s+/)[0];
-        if (firstName) {
-            setUserName(firstName);
-        }
-    }, [isLoggedIn, token, user, router, _hasHydrated, fetchJobs]);
+        setNow(new Date());
+        setExtensionAdded(localStorage.getItem(EXT_KEY) === "1");
+        fetchStats();
+        fetchNotifications();
+        api.get("/jobs", { params: { page: 1, per_page: 100 } })
+            .then((res) => setJobs(Array.isArray(res.data?.data) ? res.data.data : []))
+            .catch(() => setJobs([]))
+            .finally(() => setLoadingJobs(false));
+        api.get("/cv")
+            .then((res) => setHasCv(Boolean(res.data?.has_cv)))
+            .catch(() => setHasCv(null));
+    }, [_hasHydrated, isLoggedIn, token, router, fetchStats, fetchNotifications]);
 
-    // Derive real data from store
-    const recentApplications = useMemo(() => {
-        const list = Array.isArray(jobs) ? jobs : [];
-        return list.slice(0, 5).map(job => {
-            const created = job?.created_at ? new Date(job.created_at) : null;
-            const time = created && !isNaN(created.getTime())
-                ? created.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-                : '—';
-            return {
-                id: job?.id ?? '',
-                company: job?.company ?? '',
-                role: job?.title ?? '',
-                status: job?.status ?? 'tracking',
-                time,
-                bg: job?.status === 'offer' ? 'bg-emerald-50' :
-                    job?.status === 'interview' ? 'bg-amber-50' :
-                        job?.status === 'rejected' ? 'bg-red-50' : 'bg-blue-50',
-                color: job?.status === 'offer' ? 'text-emerald-600' :
-                    job?.status === 'interview' ? 'text-amber-600' :
-                        job?.status === 'rejected' ? 'text-red-600' : 'text-blue-600',
-            };
+    const firstName = String(user?.name ?? "").trim().split(/\s+/)[0] || "there";
+    const total = stats?.total ?? 0;
+    const by = stats?.by_status ?? { applied: 0, tracking: 0, interview: 0, rejected: 0, offer: 0 };
+
+    const scored = jobs.filter((j) => typeof j.cv_match_score === "number");
+    const avgMatch = scored.length
+        ? Math.round(scored.reduce((sum, j) => sum + (j.cv_match_score ?? 0), 0) / scored.length)
+        : 0;
+
+    const sent = total - by.tracking;
+    const heardBack = by.interview + by.offer + by.rejected;
+    const responseRate = sent > 0 ? Math.round((heardBack / sent) * 100) : 0;
+
+    const upcoming = useMemo(() => {
+        if (!now) return [];
+        const today = new Date(now);
+        today.setHours(0, 0, 0, 0);
+        const weekOut = new Date(today);
+        weekOut.setDate(weekOut.getDate() + 7);
+        return jobs
+            .map((j) => ({ job: j, date: parseDay(j.follow_up_date) }))
+            .filter((x): x is { job: JobApplication; date: Date } => !!x.date && x.date >= today && x.date <= weekOut)
+            .sort((a, b) => a.date.getTime() - b.date.getTime());
+    }, [jobs, now]);
+
+    const weeks = useMemo(() => {
+        if (!now) return [];
+        const start = startOfWeek(now);
+        return Array.from({ length: 8 }, (_, i) => {
+            const from = new Date(start);
+            from.setDate(from.getDate() - (7 - i) * 7);
+            const to = new Date(from);
+            to.setDate(to.getDate() + 7);
+            const count = jobs.filter((j) => {
+                const d = new Date(j.created_at);
+                return d >= from && d < to;
+            }).length;
+            return { label: from.toLocaleDateString(undefined, { month: "short", day: "numeric" }), count };
         });
-    }, [jobs]);
+    }, [jobs, now]);
 
-    // Aggregate stats come from the backend so they aren't capped by pagination.
-    const totalApplied = stats?.total ?? 0;
-    const interviews = stats?.by_status?.interview ?? 0;
-    const offers = stats?.by_status?.offer ?? 0;
-    const offerRate = totalApplied > 0 ? ((offers / totalApplied) * 100).toFixed(0) : "0";
+    const weekMax = Math.max(1, ...weeks.map((w) => w.count));
+    const weekAvg = weeks.length ? weeks.reduce((s, w) => s + w.count, 0) / weeks.length : 0;
+    const thisWeek = weeks[weeks.length - 1]?.count ?? 0;
+    const isBest = thisWeek > 0 && thisWeek === weekMax;
 
-    // Momentum: 7d vs previous 7d window from backend
-    const momentum = useMemo(() => {
-        const currentPeriodCount = stats?.momentum?.recent_7d ?? 0;
-        const previousPeriodCount = stats?.momentum?.previous_7d ?? 0;
+    const steps = [
+        { done: hasCv === true, label: "Upload your CV", title: "upload your CV", href: "/dashboard/profile" },
+        { done: Boolean(user?.public_profile_enabled && user?.username), label: "Set up your public profile", title: "set up your public profile", href: "/dashboard/profile#public-profile" },
+        { done: total > 0, label: "Track your first job", title: "track your first job", href: "/dashboard/applications?new=true" },
+        { done: extensionAdded, label: "Add the Chrome extension", title: "add the Chrome extension", href: CHROME_STORE_URL },
+    ];
+    const doneCount = steps.filter((s) => s.done).length;
+    const nextSetup = steps.find((s) => !s.done);
 
-        if (previousPeriodCount === 0) {
-            return {
-                val: currentPeriodCount > 0 ? "+100%" : "0%",
-                trend: "Stable",
-                color: "text-zinc-400",
-                bg: "bg-zinc-50"
-            };
-        }
+    const tableRows = jobs.filter((j) => tableFilter === "all" || j.status === tableFilter).slice(0, 6);
 
-        const diff = ((currentPeriodCount - previousPeriodCount) / previousPeriodCount) * 100;
-        const prefix = diff >= 0 ? "+" : "";
-        return {
-            val: `${prefix}${diff.toFixed(0)}%`,
-            trend: diff >= 0 ? "Trending Up" : "Trending Down",
-            color: diff >= 0 ? "text-emerald-500" : "text-amber-500",
-            bg: diff >= 0 ? "bg-emerald-50" : "bg-amber-50"
-        };
-    }, [stats?.momentum?.recent_7d, stats?.momentum?.previous_7d]);
-
-    const dynamicStats = [
-        { label: 'Total Jobs', val: totalApplied.toString(), icon: Briefcase, color: "text-blue-600", bg: "bg-blue-50", path: '/dashboard/applications' },
-        { label: 'Interviews', val: interviews.toString(), icon: Clock, color: "text-amber-500", bg: "bg-amber-50", path: '/dashboard/interviews' },
-        { label: 'Success Rate', val: `${offerRate}%`, icon: TrendingUp, color: "text-emerald-500", bg: "bg-emerald-50", path: '/dashboard/applications?status=offer' },
+    const pipeline = [
+        { key: "tracking", label: "Tracking", count: by.tracking },
+        { key: "applied", label: "Applied", count: by.applied },
+        { key: "interview", label: "Interview", count: by.interview },
+        { key: "offer", label: "Offer", count: by.offer },
     ];
 
-    const pipelineStages = [
-        { label: 'Applied', count: stats?.by_status?.applied ?? 0, color: 'bg-blue-500' },
-        { label: 'Interview', count: stats?.by_status?.interview ?? 0, color: 'bg-amber-500' },
-        { label: 'Offers', count: stats?.by_status?.offer ?? 0, color: 'bg-emerald-500' },
-    ];
-
-    // Simple dynamic AI Insight logic
-    const aiTips = [
-        {
-            condition: interviews > 0,
-            text: `You have ${interviews} active interview rounds. Focus on preparing specific STAR-method examples for your next conversation.`,
-            tag: "Interview Prep"
-        },
-        {
-            condition: totalApplied > 0 && interviews === 0,
-            text: "Your applications are active, but we haven't secured an interview yet. Consider a quick CV refactor to boost visibility.",
-            tag: "Conversion Guide"
-        },
-        {
-            condition: totalApplied < 5,
-            text: "Volume is the key to search momentum. We suggest adding at least 3 more roles to your pipeline this week.",
-            tag: "Network Strategy"
-        },
-        {
-            condition: true, // Default
-            text: "Your current search trajectory is stable. Stay consistent and keep tracking every opportunity to unlock deeper AI insights.",
-            tag: "Search Hygiene"
-        }
-    ];
-    const currentTip = aiTips.find(t => t.condition) || aiTips[aiTips.length - 1];
+    const markExtension = () => {
+        localStorage.setItem(EXT_KEY, "1");
+        setExtensionAdded(true);
+    };
 
     if (!isLoggedIn || !token) return null;
 
     return (
-        <div className="space-y-10 relative overflow-x-clip pb-10">
-            {/* Subtle Page Accents */}
-            <div className="absolute -top-40 -right-40 h-[500px] w-[500px] bg-blue-50/20 rounded-full blur-[120px] -z-10" />
-
-            {/* Welcome Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-2">
-                <div>
-                    <motion.h1
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="text-4xl font-black tracking-tight text-brand-blue-black"
-                    >
-                        Your <span className="text-blue-600">Dashboard.</span>
-                    </motion.h1>
-                    <p className="mt-2 text-sm font-medium text-zinc-400">
-                        Welcome back, <span className="text-brand-blue font-bold">{userName}</span>. Free mode is active for all AI features.
-                    </p>
+        <div className="space-y-6">
+            {/* Page head */}
+            <div data-reveal className="flex flex-col gap-4 pt-3 sm:flex-row sm:items-end sm:justify-between">
+                <div className="space-y-1.5">
+                    <h1 className="text-[28px] font-medium leading-[34px] tracking-[-0.025em] text-ink sm:text-[32px] sm:leading-[38px]">
+                        {now ? greeting(now) : "Welcome"}, {firstName}.
+                    </h1>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-sm text-ink-3">
+                            {now?.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+                        </span>
+                        {upcoming.length > 0 && (
+                            <Chip tone="amber">
+                                {upcoming.length} follow-up{upcoming.length === 1 ? "" : "s"} due this week
+                            </Chip>
+                        )}
+                    </div>
                 </div>
-
                 <div className="flex items-center gap-3">
-                    <button onClick={() => router.push('/dashboard/applications')} className="btn-secondary px-5 py-2.5">
-                        View All Jobs
-                    </button>
-                    <button onClick={() => router.push('/dashboard/applications?new=true')} className="btn-primary py-2.5 px-6">
-                        Add New Job
-                        <Briefcase className="h-3.5 w-3.5 shrink-0" />
-                    </button>
+                    <Button icon={Sparkles} href="/dashboard/optimizer">
+                        Optimize CV
+                    </Button>
+                    <Button variant="primary" icon={Plus} href="/dashboard/applications?new=true">
+                        Add job
+                    </Button>
                 </div>
             </div>
 
-            {/* Premium Stats Grid */}
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {dynamicStats.map((stat, i) => (
-                    <motion.div
-                        key={stat.label}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.1 }}
-                        onClick={() => router.push(stat.path)}
-                        className="group relative bg-white border border-zinc-100 p-6 rounded-3xl hover:border-blue-200 transition-all flex flex-col justify-between cursor-pointer"
-                    >
-                        <div className="flex items-center justify-between mb-6">
-                            <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center bg-zinc-50 border border-zinc-50 group-hover:scale-110 transition-transform", stat.bg)}>
-                                <stat.icon className={cn("h-6 w-6", stat.color)} />
+            {/* Setup banner */}
+            {nextSetup && (
+                <div data-reveal className="rounded-2xl bg-night text-white">
+                    <div className="flex flex-col gap-5 px-6 py-5 md:flex-row md:items-center">
+                        <div className="flex flex-1 items-center gap-5">
+                            <div className="relative h-12 w-12 shrink-0">
+                                <svg viewBox="0 0 48 48" className="h-12 w-12 -rotate-90">
+                                    <circle cx="24" cy="24" r="21" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="3" />
+                                    <circle
+                                        cx="24"
+                                        cy="24"
+                                        r="21"
+                                        fill="none"
+                                        stroke="#fff"
+                                        strokeWidth="3"
+                                        strokeLinecap="round"
+                                        strokeDasharray={2 * Math.PI * 21}
+                                        strokeDashoffset={2 * Math.PI * 21 * (1 - doneCount / steps.length)}
+                                    />
+                                </svg>
+                                <span className="absolute inset-0 flex items-center justify-center text-[13px] font-semibold">
+                                    {doneCount}/{steps.length}
+                                </span>
                             </div>
-                            <div className="h-6 w-6 rounded-full flex items-center justify-center text-zinc-300 group-hover:text-brand-blue transition-colors">
-                                <ArrowUpRight className="h-4 w-4" />
+                            <div className="min-w-0">
+                                <div className="text-base font-semibold leading-[22px]">
+                                    {steps.length - doneCount === 1 ? "One step left" : `${steps.length - doneCount} steps left`}:{" "}
+                                    {nextSetup.title}
+                                </div>
+                                <p className="mt-1 text-sm leading-5 text-white/70">
+                                    {nextSetup === steps[3]
+                                        ? "Add the extension and Offerra saves every job you look at — no copy-paste."
+                                        : "Finish setting up so Offerra can track, tailor and remind for you."}
+                                </p>
                             </div>
                         </div>
-
-                        <div>
-                            <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400 block mb-1">{stat.label}</span>
-                            <div className="text-3xl font-black tracking-tight text-brand-blue-black">{stat.val}</div>
-                        </div>
-                    </motion.div>
-                ))}
-            </div>
-
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-                {/* Main Content Area */}
-                <div className="lg:col-span-8 space-y-8">
-                    {/* Pipeline Strength & Recent Apps */}
-                    <div className="space-y-6">
-                        <div className="flex items-center justify-between px-1">
-                            <div className="flex items-center gap-3">
-                                <h2 className="text-lg font-black tracking-tight text-brand-blue-black uppercase text-[12px] tracking-widest text-zinc-400">Latest Applications</h2>
-                                <div className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            </div>
+                        <div className="flex items-center gap-5">
+                            {nextSetup === steps[3] ? (
+                                <a
+                                    href={CHROME_STORE_URL}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={markExtension}
+                                    className="inline-flex h-[42px] items-center gap-2 rounded-[10px] bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-white/90"
+                                >
+                                    <Download className="h-4 w-4" />
+                                    Add to Chrome
+                                </a>
+                            ) : (
+                                <Button variant="light" href={nextSetup.href}>
+                                    {nextSetup.label}
+                                </Button>
+                            )}
                             <button
-                                onClick={() => router.push('/dashboard/applications')}
-                                className="text-[10px] font-black uppercase tracking-widest text-zinc-400 hover:text-brand-blue transition-colors"
+                                onClick={() => setShowSteps((v) => !v)}
+                                className="text-sm font-medium text-white/80 transition-colors hover:text-white"
                             >
-                                View All
+                                {showSteps ? "Hide steps" : "See all steps"}
                             </button>
                         </div>
+                    </div>
+                    {showSteps && (
+                        <div className="grid gap-2 border-t border-white/10 px-6 py-4 sm:grid-cols-2 lg:grid-cols-4">
+                            {steps.map((s, i) => (
+                                <a
+                                    key={s.label}
+                                    href={s.href}
+                                    target={i === 3 ? "_blank" : undefined}
+                                    rel={i === 3 ? "noreferrer" : undefined}
+                                    onClick={i === 3 ? markExtension : undefined}
+                                    className="flex items-center gap-2.5 rounded-[10px] bg-white/5 px-3 py-2.5 text-sm text-white/90 hover:bg-white/10"
+                                >
+                                    <span
+                                        className={cn(
+                                            "flex h-5 w-5 items-center justify-center rounded-full",
+                                            s.done ? "bg-ok-dot text-white" : "border border-white/30"
+                                        )}
+                                    >
+                                        {s.done && <Check className="h-3 w-3" strokeWidth={3} />}
+                                    </span>
+                                    <span className={cn(s.done && "text-white/50 line-through")}>{s.label}</span>
+                                </a>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
 
-                        <div className="rounded-3xl border border-zinc-100 bg-white overflow-hidden p-1">
-                            {recentApplications.length > 0 ? (
-                                <div className="divide-y divide-zinc-50">
-                                    {recentApplications.map((app, idx) => (
-                                        <motion.div
-                                            key={app.id}
-                                            initial={{ opacity: 0, x: -10 }}
-                                            animate={{ opacity: 1, x: 0 }}
-                                            transition={{ delay: 0.2 + (idx * 0.05) }}
-                                            className="group flex items-center justify-between p-5 rounded-2xl transition-all hover:bg-zinc-50/50 cursor-pointer"
-                                            onClick={() => router.push(`/dashboard/applications?view=${app.id}`)}
-                                        >
-                                            <div className="flex items-center gap-5">
-                                                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-zinc-50 to-white border border-zinc-100 text-sm font-black text-brand-blue-dark group-hover:border-blue-200 transition-all">
-                                                    {(app.company?.[0] ?? '?').toUpperCase()}
-                                                </div>
-                                                <div>
-                                                    <div className="text-sm font-black text-brand-blue-black tracking-tight">{app.company}</div>
-                                                    <div className="flex items-center gap-2 mt-0.5">
-                                                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-tight">{app.role}</span>
-                                                        <div className="h-0.5 w-0.5 rounded-full bg-zinc-200" />
-                                                        <span className="text-[10px] font-medium text-zinc-300 uppercase tracking-widest">{app.time}</span>
+            {/* Stats */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <Card className="flex flex-col gap-2.5 px-5 py-[18px]">
+                    <span className="text-sm text-ink-3">Total jobs</span>
+                    <span className="text-[32px] font-medium leading-[38px] tracking-[-0.02em] text-ink">{total}</span>
+                    <div className="flex h-1.5 gap-[3px] overflow-hidden rounded-[3px] bg-soft">
+                        {total > 0 &&
+                            (["applied", "interview", "offer"] as const).map((k) =>
+                                by[k] > 0 ? (
+                                    <div key={k} className={cn("h-full rounded-[3px]", stageBar[k])} style={{ width: `${(by[k] / total) * 100}%` }} />
+                                ) : null
+                            )}
+                    </div>
+                    <span className="text-[13px] leading-[18px] text-ink-4">
+                        {by.applied} applied · {by.interview} interviewing · {by.offer} offer{by.offer === 1 ? "" : "s"}
+                    </span>
+                </Card>
+                <Card className="flex flex-col gap-2.5 px-5 py-[18px]">
+                    <span className="text-sm text-ink-3">Interviews</span>
+                    <span className="text-[32px] font-medium leading-[38px] tracking-[-0.02em] text-ink">{by.interview}</span>
+                    <Progress value={total ? (by.interview / total) * 100 : 0} barClass="bg-warn-dot" />
+                    <span className="text-[13px] leading-[18px] text-ink-4">
+                        {total ? `${Math.round((by.interview / total) * 100)}% of your jobs` : "None yet"}
+                    </span>
+                </Card>
+                <Card className="flex flex-col gap-2.5 px-5 py-[18px]">
+                    <span className="text-sm text-ink-3">Response rate</span>
+                    <span className="text-[32px] font-medium leading-[38px] tracking-[-0.02em] text-ink">{responseRate}%</span>
+                    <Progress value={responseRate} barClass="bg-ok-dot" />
+                    <span className="text-[13px] leading-[18px] text-ink-4">
+                        {heardBack} repl{heardBack === 1 ? "y" : "ies"} from {sent} application{sent === 1 ? "" : "s"}
+                    </span>
+                </Card>
+                <Card className="flex flex-col gap-2.5 px-5 py-[18px]">
+                    <span className="text-sm text-ink-3">Average CV match</span>
+                    <span className="text-[32px] font-medium leading-[38px] tracking-[-0.02em] text-ink">
+                        {scored.length ? `${avgMatch}%` : "—"}
+                    </span>
+                    <Progress value={avgMatch} />
+                    <span className="text-[13px] leading-[18px] text-ink-4">
+                        {scored.length ? `Across your last ${scored.length} scored job${scored.length === 1 ? "" : "s"}` : "Score a job to see your match"}
+                    </span>
+                </Card>
+            </div>
+
+            {/* Latest applications + side cards */}
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_352px]">
+                <Card className="self-start overflow-hidden">
+                    <CardHead
+                        className="flex-wrap px-5 pb-4 pt-[18px]"
+                        title="Latest applications"
+                        subtitle="Your most recent roles and what’s next"
+                        action={
+                            <Segmented
+                                value={tableFilter}
+                                onChange={setTableFilter}
+                                options={[
+                                    { value: "all", label: "All" },
+                                    { value: "applied", label: "Applied" },
+                                    { value: "interview", label: "Interview" },
+                                    { value: "offer", label: "Offer" },
+                                ]}
+                            />
+                        }
+                    />
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[640px] text-left">
+                            <thead>
+                                <tr className="border-y border-line bg-soft text-xs font-medium text-ink-4">
+                                    <th className="px-5 py-2.5 font-medium">Role</th>
+                                    <th className="px-2 py-2.5 font-medium">Stage</th>
+                                    <th className="px-2 py-2.5 font-medium">Match</th>
+                                    <th className="px-5 py-2.5 font-medium">Next step</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {tableRows.map((job) => (
+                                    <tr
+                                        key={job.id}
+                                        onClick={() => router.push(`/dashboard/applications?view=${job.id}`)}
+                                        className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-soft/50"
+                                    >
+                                        <td className="px-5 py-[13px]">
+                                            <div className="flex items-center gap-3">
+                                                <CompanyMark name={job.company} />
+                                                <div className="min-w-0">
+                                                    <div className="truncate text-sm font-medium leading-5 text-ink">{job.title}</div>
+                                                    <div className="truncate text-[13px] leading-[18px] text-ink-3">
+                                                        {[job.company, job.is_remote ? "Remote" : job.location].filter(Boolean).join(" · ")}
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-6">
-                                                <div className={cn("rounded-full px-3 py-1 text-[9px] font-black uppercase tracking-widest", app.bg, app.color)}>
-                                                    {app.status}
-                                                </div>
-                                                <MoreVertical className="h-4 w-4 text-zinc-200 group-hover:text-zinc-400" />
-                                            </div>
-                                        </motion.div>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="p-10 text-center">
-                                    <div className="h-12 w-12 rounded-2xl bg-zinc-50 flex items-center justify-center mx-auto mb-4">
-                                        <Briefcase className="h-6 w-6 text-zinc-300" />
-                                    </div>
-                                    <p className="text-sm font-medium text-zinc-400">No applications tracked yet.</p>
-                                    <button onClick={() => router.push('/dashboard/applications?new=true')} className="mt-4 text-xs font-black text-brand-blue uppercase tracking-widest">Add your first job</button>
-                                </div>
-                            )}
-                        </div>
+                                        </td>
+                                        <td className="px-2">
+                                            <StageChip status={job.status} />
+                                        </td>
+                                        <td className="px-2 font-mono text-[13px] font-medium text-ink-2">
+                                            {typeof job.cv_match_score === "number" ? `${job.cv_match_score}%` : "—"}
+                                        </td>
+                                        <td className="max-w-[220px] truncate px-5 text-[13px] text-ink-2">{nextStep(job).label}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                        {!loadingJobs && tableRows.length === 0 && (
+                            <EmptyState
+                                icon={Briefcase}
+                                title={tableFilter === "all" ? "No jobs tracked yet" : `No jobs in ${tableFilter}`}
+                                body="Save a role from any job board with the extension, or add one by hand."
+                                action={
+                                    <Button variant="primary" icon={Plus} href="/dashboard/applications?new=true">
+                                        Add job
+                                    </Button>
+                                }
+                            />
+                        )}
                     </div>
+                    <div className="flex items-center justify-between border-t border-line px-5 py-3.5 text-[13px]">
+                        <span className="text-ink-4">
+                            Showing {tableRows.length} of {tableFilter === "all" ? total : by[tableFilter]}, most recent first
+                        </span>
+                        <Link href="/dashboard/applications" className="font-medium text-brand hover:underline">
+                            View all jobs ›
+                        </Link>
+                    </div>
+                </Card>
 
-                    {/* AI Strategic Insight - Refined & Dense */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="p-8 rounded-3xl bg-brand-blue-black text-white relative overflow-hidden group border border-white/5"
-                    >
-                        <div className="absolute top-0 right-0 p-12 opacity-5 group-hover:rotate-12 transition-transform duration-1000">
-                            <Sparkles className="h-40 w-40 text-blue-500" />
-                        </div>
-                        <div className="absolute -bottom-20 -left-20 h-64 w-64 bg-blue-600/10 rounded-full blur-[100px]" />
-
-                        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-8">
-                            <div className="flex items-center gap-6">
-                                <div className="h-12 w-12 rounded-xl bg-blue-600 flex items-center justify-center shrink-0 shadow-lg shadow-blue-900/20">
-                                    <Sparkles className="h-6 w-6 text-white" />
-                                </div>
-                                <div>
-                                    <span className="px-2 py-0.5 rounded-md bg-white/5 text-[8px] font-black uppercase tracking-widest text-blue-400 border border-white/5 mb-2 inline-block">
-                                        Smart AI Tip
-                                    </span>
-                                    <p className="text-lg font-black leading-tight tracking-tight max-w-lg">
-                                        "{currentTip.text}"
-                                    </p>
-                                </div>
-                            </div>
-                            <button onClick={() => router.push('/dashboard/applications')} className="btn-secondary border-none bg-white text-brand-blue-black px-6 hover:bg-blue-50">
-                                Get More Stats
-                            </button>
-                        </div>
-                    </motion.div>
-                </div>
-
-                {/* Sidebar Widgets Area */}
-                <div className="lg:col-span-4 space-y-10">
-                    {/* Pipeline Strength Pulse */}
-                    <section className="bg-white border border-zinc-100 rounded-3xl p-6">
-                        <h2 className="text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-6 px-1">Where you stand</h2>
-                        <div className="space-y-5">
-                            <div className="h-2.5 w-full bg-zinc-50 rounded-full overflow-hidden flex p-0.5 border border-zinc-50">
-                                {pipelineStages.map((stage, i) => (
-                                    <motion.div
-                                        key={stage.label}
-                                        initial={{ width: 0 }}
-                                        animate={{ width: totalApplied > 0 ? `${(stage.count / totalApplied) * 100}%` : '0%' }}
-                                        transition={{ delay: 0.5 + (i * 0.1), duration: 1 }}
-                                        className={cn("h-full rounded-full mr-0.5 last:mr-0", stage.color)}
-                                    />
-                                ))}
-                            </div>
-                            <div className="grid grid-cols-3 gap-2">
-                                {pipelineStages.map((stage) => (
-                                    <div key={stage.label} className="text-center">
-                                        <div className="text-[8px] font-black uppercase tracking-widest text-zinc-300 mb-1">{stage.label}</div>
-                                        <div className="text-lg font-black text-brand-blue-black">{stage.count}</div>
+                <div className="space-y-6">
+                    <Card className="p-5">
+                        <CardHead title="Where you stand" subtitle="Your pipeline at a glance" action={<Chip>{total} jobs</Chip>} />
+                        <div className="mt-4 space-y-3.5">
+                            {pipeline.map((p) => (
+                                <div key={p.key} className="space-y-2">
+                                    <div className="flex justify-between text-[13px] leading-[18px]">
+                                        <span className="text-ink-2">{p.label}</span>
+                                        <span className="font-medium text-ink">{p.count}</span>
                                     </div>
-                                ))}
-                            </div>
-                        </div>
-                    </section>
-
-                    {/* Quick Control Matrix */}
-                    <section className="space-y-4">
-                        <h2 className="text-[10px] font-black uppercase tracking-widest text-zinc-400 px-1">Quick Actions</h2>
-                        <div className="grid grid-cols-2 gap-3">
-                            {[
-                                { label: 'New Job', icon: Briefcase, color: "text-blue-600", bg: "bg-blue-50", path: '/dashboard/applications?new=true' },
-                                { label: 'Refactor CV', icon: Sparkles, color: "text-amber-500", bg: "bg-amber-50", path: '/dashboard/optimizer' },
-                                { label: 'Calendar', icon: Calendar, color: "text-emerald-500", bg: "bg-emerald-50", path: '/dashboard/interviews' },
-                                { label: 'Analyze', icon: TrendingUp, color: "text-indigo-600", bg: "bg-indigo-50", path: '/dashboard/prep' },
-                            ].map((item) => (
-                                <button
-                                    key={item.label}
-                                    onClick={() => router.push(item.path)}
-                                    className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-zinc-100 bg-white p-5 transition-all hover:bg-zinc-50 hover:border-blue-100 group"
-                                >
-                                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-all group-hover:scale-110", item.bg)}>
-                                        <item.icon className={cn("h-5 w-5", item.color)} />
-                                    </div>
-                                    <span className="text-[9px] font-black uppercase tracking-widest text-zinc-400 group-hover:text-brand-blue transition-colors text-center">{item.label}</span>
-                                </button>
+                                    <Progress value={total ? (p.count / total) * 100 : 0} barClass={stageBar[p.key]} className="h-1" />
+                                </div>
                             ))}
                         </div>
-                    </section>
+                    </Card>
 
-                    {/* Momentum Indicator - Only One Intelligent one */}
-                    <div className="rounded-3xl border border-blue-50 bg-gradient-to-br from-blue-50/40 to-white p-6 relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 p-6 opacity-5">
-                            <Zap className="h-24 w-24 text-blue-600" />
+                    <Card className="p-5">
+                        <CardHead title="Coming up" action={<span className="text-[13px] text-ink-4">Next 7 days</span>} />
+                        <div className="mt-3">
+                            {upcoming.length === 0 ? (
+                                <p className="py-6 text-center text-[13px] text-ink-4">No follow-ups due this week.</p>
+                            ) : (
+                                upcoming.slice(0, 3).map(({ job, date }) => (
+                                    <Link
+                                        key={job.id}
+                                        href={`/dashboard/applications?view=${job.id}`}
+                                        className="flex items-center gap-3 border-b border-line py-3 last:border-0"
+                                    >
+                                        <span className="flex h-[46px] w-[46px] shrink-0 flex-col items-center justify-center rounded-[10px] bg-brand text-white">
+                                            <span className="text-[10px] font-semibold uppercase leading-3 tracking-wide">
+                                                {date.toLocaleDateString(undefined, { month: "short" })}
+                                            </span>
+                                            <span className="text-lg font-semibold leading-5">{date.getDate()}</span>
+                                        </span>
+                                        <span className="min-w-0">
+                                            <span className="block truncate text-sm font-medium leading-5 text-ink">
+                                                {job.company} · {job.follow_up_note || "Follow up"}
+                                            </span>
+                                            <span className="block truncate text-[13px] leading-[18px] text-ink-3">{job.title}</span>
+                                        </span>
+                                    </Link>
+                                ))
+                            )}
                         </div>
-                        <div className="flex items-center gap-2 mb-4">
-                            <div className="h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
-                            <span className="text-[10px] font-black uppercase tracking-widest text-blue-500">Your Progress</span>
-                        </div>
-                        <div className="flex items-end justify-between px-1">
-                            <span className="text-3xl font-black text-brand-blue-black tracking-tight">{momentum.val}</span>
-                            <span className={cn("text-[10px] font-black px-2 py-0.5 rounded-full border", momentum.color, momentum.bg, momentum.color.replace('text', 'border').replace('500', '100'))}>
-                                {momentum.trend}
-                            </span>
-                        </div>
-                        <p className="text-[11px] font-medium text-zinc-400 mt-3 px-1 leading-relaxed">
-                            Your application frequency is currently <span className="text-brand-blue font-bold">{momentum.trend === 'Trending Up' ? 'higher than' : momentum.trend === 'Trending Down' ? 'lower than' : 'consistent with'}</span> your previous activity.
-                        </p>
-                    </div>
+                        <Link href="/dashboard/interviews" className="mt-2 inline-block text-[13px] font-medium text-brand hover:underline">
+                            Open interviews ›
+                        </Link>
+                    </Card>
                 </div>
+            </div>
+
+            {/* Weekly chart + activity */}
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                <Card className="p-5">
+                    <CardHead
+                        title="Applications per week"
+                        subtitle="Last 8 weeks"
+                        action={
+                            <Segmented
+                                value={chartView}
+                                onChange={setChartView}
+                                options={[
+                                    { value: "chart", label: "Chart" },
+                                    { value: "table", label: "Table" },
+                                ]}
+                            />
+                        }
+                    />
+                    <div className="mt-5 flex gap-10">
+                        <div>
+                            <div className="text-2xl font-medium tracking-tight text-ink">{weekAvg.toFixed(1)}</div>
+                            <div className="text-[13px] text-ink-3">Average per week</div>
+                        </div>
+                        <div>
+                            <div className="text-2xl font-medium tracking-tight text-ink">{thisWeek}</div>
+                            <div className="text-[13px] text-ink-3">This week{isBest ? " · best so far" : ""}</div>
+                        </div>
+                    </div>
+                    {chartView === "chart" ? (
+                        <div className="mt-6 flex h-[170px] items-end gap-3">
+                            {weeks.map((w, i) => (
+                                <div key={w.label} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                                    <div
+                                        title={`${w.count} jobs`}
+                                        className={cn("w-full rounded-md", i === weeks.length - 1 ? "bg-brand" : "bg-brand-200")}
+                                        style={{ height: `${Math.max(6, (w.count / weekMax) * 130)}px` }}
+                                    />
+                                    <span className="whitespace-nowrap text-xs text-ink-4">{w.label}</span>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="mt-5 divide-y divide-line rounded-xl border border-line">
+                            {[...weeks].reverse().map((w) => (
+                                <div key={w.label} className="flex justify-between px-4 py-2 text-[13px]">
+                                    <span className="text-ink-3">Week of {w.label}</span>
+                                    <span className="font-mono font-medium text-ink">{w.count}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </Card>
+
+                <Card className="p-5">
+                    <CardHead
+                        title="Recent activity"
+                        subtitle="What Offerra did for you lately"
+                        action={
+                            <Link href="/dashboard/activity" className="text-[13px] font-medium text-brand hover:underline">
+                                See all ›
+                            </Link>
+                        }
+                    />
+                    <div className="mt-3">
+                        {(notifications ?? []).length === 0 ? (
+                            <EmptyState icon={Bell} title="Nothing yet" body="Saved jobs, Gmail updates and AI results show up here." />
+                        ) : (
+                            (notifications ?? []).slice(0, 5).map((n) => {
+                                const type = n?.data?.type ?? "info";
+                                const tile =
+                                    type === "success"
+                                        ? { cls: "bg-ok-bg text-ok", Icon: Check }
+                                        : type === "warning"
+                                          ? { cls: "bg-warn-bg text-warn", Icon: AlertTriangle }
+                                          : type === "error"
+                                            ? { cls: "bg-danger-bg text-danger", Icon: AlertTriangle }
+                                            : { cls: "bg-brand-50 text-brand", Icon: Info };
+                                const title = n?.data?.title ?? "Notification";
+                                const lower = title.toLowerCase();
+                                const Icon = lower.includes("gmail") || lower.includes("email")
+                                    ? Mail
+                                    : lower.includes("cv") || lower.includes("resume")
+                                      ? Sparkles
+                                      : lower.includes("cover") || lower.includes("letter")
+                                        ? FileText
+                                        : lower.includes("sign")
+                                          ? PenLine
+                                          : lower.includes("interview")
+                                            ? CalendarDays
+                                            : tile.Icon;
+                                const body = (
+                                    <>
+                                        <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", tile.cls)}>
+                                            <Icon className="h-4 w-4" />
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-sm font-medium leading-5 text-ink">{title}</span>
+                                            <span className="block truncate text-[13px] leading-[18px] text-ink-3">{n?.data?.message}</span>
+                                        </span>
+                                        <span className="shrink-0 text-xs text-ink-4">{n?.created_at ? timeAgo(n.created_at) : ""}</span>
+                                        {n?.data?.action_url && <ChevronRight className="h-4 w-4 shrink-0 text-ink-4" />}
+                                    </>
+                                );
+                                return n?.data?.action_url ? (
+                                    <Link key={n.id} href={n.data.action_url} className="flex items-center gap-3.5 border-b border-line py-3 last:border-0">
+                                        {body}
+                                    </Link>
+                                ) : (
+                                    <div key={n.id} className="flex items-center gap-3.5 border-b border-line py-3 last:border-0">
+                                        {body}
+                                    </div>
+                                );
+                            })
+                        )}
+                    </div>
+                </Card>
             </div>
         </div>
     );
 }
-

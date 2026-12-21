@@ -1,155 +1,114 @@
 "use client";
 
-import { useAuthStore } from "@/app/store/authStore";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/app/lib/utils";
+import { useAuthStore } from "@/app/store/authStore";
+import { Logo } from "@/components/dashboard/Sidebar";
+import { ChromeButton, useHydrated } from "./shared";
+
+const LINKS = [
+    { label: "Features", href: "/#features" },
+    { label: "Extension", href: "/#extension" },
+    { label: "How it works", href: "/#how-it-works" },
+    { label: "Pricing", href: "/#pricing" },
+    { label: "FAQ", href: "/#faq" },
+];
 
 export function Navbar() {
-    const { isLoggedIn } = useAuthStore();
-    const [mobileOpen, setMobileOpen] = useState(false);
+    const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
+    const hydrated = useHydrated();
+    const signedIn = hydrated && isLoggedIn;
+    const [open, setOpen] = useState(false);
+    const [scrolled, setScrolled] = useState(false);
+
+    useEffect(() => {
+        const onScroll = () => setScrolled(window.scrollY > 8);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => window.removeEventListener("scroll", onScroll);
+    }, []);
+
+    useEffect(() => {
+        if (!open) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [open]);
+
+    const account = signedIn ? { label: "Dashboard", href: "/dashboard" } : { label: "Log in", href: "/login" };
+    const pillShadow = scrolled ? "shadow-[0_8px_24px_-12px_rgba(11,11,13,0.18)]" : "";
 
     return (
-        <nav className="fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[95%] max-w-5xl px-0">
-            <div className="flex h-14 items-center justify-between rounded-2xl border border-white/20 bg-white/70 px-6 backdrop-blur-2xl transition-all">
-                <Link href="/" className="flex items-center gap-1.5 group cursor-pointer">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden shrink-0 group-hover:scale-110 transition-transform">
-                        <img src="/logo.png" alt="Offerra Logo" className="h-full w-full object-contain p-1.5" />
-                    </div>
-                    <span className="text-lg font-black tracking-tighter text-black">Offerra<span className="text-blue-600">.</span></span>
-                </Link>
+        <header className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:pt-[17px]">
+            <nav aria-label="Main" className="mx-auto flex max-w-[1200px] items-center justify-between gap-2 lg:justify-center">
+                <div className={cn("flex h-[53px] items-center rounded-full border border-[#E6E5E0] bg-white px-[18px] transition-shadow", pillShadow)}>
+                    <Logo />
+                </div>
 
-                {/* Desktop nav links */}
-                <div className="hidden items-center gap-10 md:flex">
-                    {[
-                        { label: 'Features', href: '/#features' },
-                        { label: 'Extension', href: '/#extension' },
-                        { label: 'Process', href: '/#how-it-works' },
-                        { label: 'Pricing', href: '/#pricing' },
-                        { label: 'FAQ', href: '/#faq' }
-                    ].map((link) => (
-                        <Link
-                            key={link.label}
-                            href={link.href}
-                            className="relative text-[10px] font-black text-zinc-400 transition-colors hover:text-black tracking-[0.2em] uppercase group"
+                <div className={cn("hidden h-[50px] items-center gap-0.5 rounded-full border border-[#E6E5E0] bg-white p-1.5 transition-shadow lg:flex", pillShadow)}>
+                    {LINKS.map((l) => (
+                        <a
+                            key={l.href}
+                            href={l.href}
+                            className="rounded-full px-3.5 py-2 text-[15px] font-medium leading-5 text-[#2E2F35] transition-colors hover:bg-[#F3F3F6] hover:text-[#0B0B0D]"
                         >
-                            {link.label}
-                            <span className="absolute -bottom-1 left-0 h-[1.5px] w-0 bg-blue-600 transition-all group-hover:w-full" />
-                        </Link>
+                            {l.label}
+                        </a>
                     ))}
-                </div>
-
-                {/* Desktop CTA */}
-                <div className="hidden md:flex items-center gap-6">
-                    {isLoggedIn ? (
-                        <Link
-                            href="/dashboard"
-                            className="rounded-xl bg-[#1C4ED8] uppercase px-5 py-2 text-[10px] font-black text-white transition-all hover:bg-[#1e3a8a] tracking-widest active:scale-95"
-                        >
-                            Dashboard
-                        </Link>
-                    ) : (
-                        <>
-                            <Link href="/login" className="text-[10px] uppercase font-black text-zinc-400 hover:text-black transition-colors tracking-[0.2em]">
-                                Sign In
-                            </Link>
-                            <Link
-                                href="/signup"
-                                className="rounded-xl bg-blue-600 px-5  uppercase py-2 text-[10px] font-black text-white transition-all hover:bg-blue-700 tracking-widest active:scale-95"
-                            >
-                                Get Started
-                            </Link>
-                        </>
-                    )}
-                </div>
-
-                {/* Mobile hamburger */}
-                <button
-                    onClick={() => setMobileOpen(!mobileOpen)}
-                    className="md:hidden h-10 w-10 flex items-center justify-center rounded-xl bg-zinc-50 text-zinc-500 hover:text-black transition-colors"
-                >
-                    {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-                </button>
-            </div>
-
-            {/* Mobile dropdown */}
-            <AnimatePresence>
-                {mobileOpen && (
-                    <motion.div
-                        initial={{ opacity: 0, y: -20, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -20, scale: 0.95 }}
-                        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                        className="md:hidden mt-4 rounded-3xl border border-white/20 bg-white/95 backdrop-blur-3xl p-8 flex flex-col gap-2 relative z-50 overflow-hidden"
+                    <span className="mx-px h-[18px] w-px bg-[#D6D5CF]" aria-hidden />
+                    <Link
+                        href={account.href}
+                        className="rounded-full px-3.5 py-2 text-[15px] font-medium leading-5 text-[#2E2F35] transition-colors hover:bg-[#F3F3F6] hover:text-[#0B0B0D]"
                     >
-                        {/* Decorative background element for mobile menu */}
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-full blur-3xl -z-10" />
-                        
-                        {[
-                            { label: 'Features', href: '/#features' },
-                            { label: 'Extension', href: '/#extension' },
-                            { label: 'Process', href: '/#how-it-works' },
-                            { label: 'Pricing', href: '/#pricing' },
-                            { label: 'FAQ', href: '/#faq' }
-                        ].map((link, idx) => (
-                            <motion.div
-                                key={link.label}
-                                initial={{ opacity: 0, x: -10 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                transition={{ delay: 0.1 + (idx * 0.05) }}
-                            >
-                                <Link 
-                                    href={link.href} 
-                                    onClick={() => setMobileOpen(false)} 
-                                    className="block text-center text-[10px] font-black text-zinc-400 hover:text-blue-600 transition-all tracking-[0.3em] uppercase py-4 rounded-2xl hover:bg-blue-50/50"
-                                >
-                                    {link.label}
-                                </Link>
-                            </motion.div>
-                        ))}
-                        
-                        <motion.div 
-                            className="mt-4 pt-8 border-t border-zinc-100 flex flex-col gap-4"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{ delay: 0.4 }}
+                        {account.label}
+                    </Link>
+                </div>
+
+                <ChromeButton tone="dark" size="sm" className={cn("hidden lg:inline-flex", pillShadow)} />
+
+                <button
+                    type="button"
+                    aria-label={open ? "Close menu" : "Open menu"}
+                    aria-expanded={open}
+                    aria-controls="mobile-menu"
+                    onClick={() => setOpen((o) => !o)}
+                    className={cn(
+                        "flex h-[50px] w-[50px] items-center justify-center rounded-full border border-[#E6E5E0] bg-white text-[#0B0B0D] lg:hidden",
+                        pillShadow
+                    )}
+                >
+                    {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                </button>
+            </nav>
+
+            {open && (
+                <div
+                    id="mobile-menu"
+                    className="mx-auto mt-2 max-w-[1200px] rounded-3xl border border-[#E6E5E0] bg-white p-2 shadow-[0_24px_48px_-24px_rgba(11,11,13,0.25)] lg:hidden"
+                >
+                    {LINKS.map((l) => (
+                        <a
+                            key={l.href}
+                            href={l.href}
+                            onClick={() => setOpen(false)}
+                            className="block rounded-2xl px-4 py-3 text-base font-medium text-[#2E2F35] hover:bg-[#F7F7FA]"
                         >
-                            {isLoggedIn ? (
-                                <Link
-                                    href="/dashboard"
-                                    onClick={() => setMobileOpen(false)}
-                                    className="w-full text-center rounded-2xl bg-blue-600 px-4 py-5 text-[10px] font-black text-white hover:bg-blue-700 transition-all tracking-[0.25em] active:scale-95"
-                                >
-                                    Open Dashboard
-                                </Link>
-                            ) : (
-                                <>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <Link 
-                                            href="/login" 
-                                            onClick={() => setMobileOpen(false)} 
-                                            className="w-full text-center py-5 text-[10px] font-black text-zinc-500 hover:text-black tracking-[0.2em] border border-zinc-100 rounded-2xl bg-zinc-50 active:scale-95 transition-all"
-                                        >
-                                            Sign In
-                                        </Link>
-                                        <Link 
-                                            href="/signup" 
-                                            onClick={() => setMobileOpen(false)} 
-                                            className="w-full text-center rounded-2xl bg-blue-600 px-4 py-5 text-[10px] font-black text-white hover:bg-blue-700 tracking-[0.2em] active:scale-95 transition-all"
-                                        >
-                                            Sign Up
-                                        </Link>
-                                    </div>
-                                    <p className="text-[9px] font-black text-zinc-300 text-center tracking-widest mt-2">
-                                        Free to use. No Credit Card Needed.
-                                    </p>
-                                </>
-                            )}
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </nav>
+                            {l.label}
+                        </a>
+                    ))}
+                    <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#EDEDF0] pt-3">
+                        <Link
+                            href={account.href}
+                            onClick={() => setOpen(false)}
+                            className="flex h-12 items-center justify-center rounded-full border border-[#D6D5CF] text-[15px] font-medium text-[#0B0B0D]"
+                        >
+                            {account.label}
+                        </Link>
+                        <ChromeButton tone="dark" size="sm" className="h-12 w-full" />
+                    </div>
+                </div>
+            )}
+        </header>
     );
 }

@@ -2,19 +2,10 @@
 
 import { useEffect, useState } from "react";
 import api from "@/app/lib/api";
-import {
-    Users,
-    Briefcase,
-    TrendingUp,
-    TrendingDown,
-    Clock,
-    Activity,
-    Building2,
-    DollarSign,
-    PieChart as PieChartIcon
-} from "lucide-react";
+import { BarChart3, CreditCard, TrendingUp } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/app/lib/utils";
+import { Button, Card, CardHead, EmptyState, PageHead, stageBar, stageLabel } from "@/components/dashboard/ui";
 
 interface Stats {
     total_users: number;
@@ -52,6 +43,26 @@ interface DailyRevenue {
     total: number;
 }
 
+function OverviewSkeleton() {
+    return (
+        <div className="space-y-6">
+            <div className="space-y-2 pt-3">
+                <div className="h-9 w-40 animate-pulse rounded-lg bg-white" />
+                <div className="h-4 w-64 animate-pulse rounded bg-white" />
+            </div>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="h-[120px] animate-pulse rounded-2xl bg-white" />
+                ))}
+            </div>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+                <div className="h-[300px] animate-pulse rounded-2xl bg-white xl:col-span-7" />
+                <div className="h-[300px] animate-pulse rounded-2xl bg-white xl:col-span-5" />
+            </div>
+        </div>
+    );
+}
+
 export default function AdminDashboard() {
     const [stats, setStats] = useState<Stats | null>(null);
     const [distribution, setDistribution] = useState<Distribution[]>([]);
@@ -79,196 +90,191 @@ export default function AdminDashboard() {
         fetchStats();
     }, []);
 
-    if (loading) return (
-        <div className="flex items-center justify-center min-h-[60vh]">
-            <div className="h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
-        </div>
-    );
+    if (loading) return <OverviewSkeleton />;
+
+    const valueFormatter = (val: number | string | undefined | null, prefix?: string) => {
+        if (val === undefined || val === null) return "0";
+        const n = Number(val);
+        return `${prefix || ""}${Number.isFinite(n) ? n.toLocaleString() : String(val)}`;
+    };
 
     const statCards = [
-        { label: "Total Revenue", value: stats?.total_revenue, icon: DollarSign, color: "text-emerald-600", bg: "bg-emerald-50", prefix: "$" },
-        { label: "Monthly Revenue", value: stats?.monthly_revenue, icon: TrendingUp, color: "text-blue-600", bg: "bg-blue-50", prefix: "$" },
-        { label: "Total Users", value: stats?.total_users, icon: Users, color: "text-blue-600", bg: "bg-blue-50" },
-        { label: "Total Jobs", value: stats?.total_jobs, icon: Briefcase, color: "text-amber-600", bg: "bg-amber-50" },
+        { label: "Total revenue", value: valueFormatter(stats?.total_revenue, "$"), caption: "All time", tone: "text-ink-4" },
+        { label: "Revenue, 30 days", value: valueFormatter(stats?.monthly_revenue, "$"), caption: "Successful payments", tone: "text-ink-4" },
+        { label: "Users", value: valueFormatter(stats?.total_users), caption: `+${valueFormatter(stats?.recent_users_7d)} this week`, tone: "text-ok" },
+        { label: "Jobs tracked", value: valueFormatter(stats?.total_jobs), caption: `+${valueFormatter(stats?.growth?.jobs_30d)} in 30 days`, tone: "text-ok" },
     ];
 
-    const valueFormatter = (val: number | undefined, prefix?: string) => {
-        if (val === undefined) return "0";
-        return `${prefix || ""}${val.toLocaleString()}`;
+    const safeDaily = (dailyRevenue ?? []).filter((d) => d && typeof d === "object");
+    const totals = safeDaily.map((d) => Number(d?.total ?? 0));
+    const maxRev = totals.length ? Math.max(...totals, 1) : 1;
+    const recentDays = safeDaily.slice(-14);
+
+    const formatDay = (value: string) => {
+        const d = new Date(`${value}T00:00:00`);
+        if (Number.isNaN(d.getTime())) return String(value ?? "").split("-").slice(1).join("/");
+        return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     };
 
     return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-2xl font-black text-zinc-900 tracking-tight">System <span className="text-blue-600">Overview</span></h1>
-                <p className="text-sm text-zinc-400 mt-0.5">Real-time platform insights and growth analytics.</p>
-            </div>
+        <div className="space-y-6 pb-16">
+            <PageHead title="Overview" subtitle="Users, jobs and revenue across Offerra." />
 
-            {/* Stat Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {statCards.map((card, i) => (
-                    <motion.div
-                        key={card.label}
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.08 }}
-                        className="bg-white border border-zinc-100 rounded-2xl p-5 hover:shadow-sm transition-all"
-                    >
-                        <div className={cn("h-9 w-9 rounded-xl flex items-center justify-center mb-4", card.bg)}>
-                            <card.icon className={cn("h-4 w-4", card.color)} />
-                        </div>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-1">{card.label}</p>
-                        <h3 className="text-2xl font-black text-zinc-900">{valueFormatter(card.value, card.prefix)}</h3>
-                    </motion.div>
+            {/* Stat tiles */}
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {statCards.map((card) => (
+                    <Card key={card.label} className="p-5">
+                        <div className="text-sm leading-5 text-ink-3">{card.label}</div>
+                        <div className="mt-1.5 truncate text-[28px] font-medium leading-9 tracking-[-0.02em] text-ink">{card.value}</div>
+                        <div className={cn("mt-1 text-[13px] font-medium leading-[18px]", card.tone)}>{card.caption}</div>
+                    </Card>
                 ))}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Job Distribution by Status */}
-                <div className="lg:col-span-12 xl:col-span-7 bg-white border border-zinc-100 rounded-2xl p-6">
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-zinc-50 flex items-center justify-center">
-                                <PieChartIcon className="h-4 w-4 text-zinc-400" />
-                            </div>
-                            <h4 className="text-sm font-black text-zinc-900">Application Funnel</h4>
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+                {/* Job distribution by status */}
+                <Card className="p-5 xl:col-span-7">
+                    <CardHead title="Application funnel" subtitle="Jobs by stage, across all users" />
+                    {distribution.length === 0 ? (
+                        <EmptyState icon={BarChart3} title="No jobs yet" body="Stages will show here once people start saving jobs." className="py-8" />
+                    ) : (
+                        <div className="mt-5 space-y-4">
+                            {distribution.map((item) => {
+                                const percentage = Math.round((item.total / (stats?.total_jobs || 1)) * 100);
+                                return (
+                                    <div key={item.status} className="space-y-2">
+                                        <div className="flex items-center justify-between gap-3 text-sm leading-5">
+                                            <span className="flex items-center gap-2 font-medium text-ink">
+                                                <span className={cn("h-2 w-2 rounded-full", stageBar[item.status] ?? "bg-ink-4")} />
+                                                {stageLabel[item.status] ?? item.status}
+                                            </span>
+                                            <span className="font-mono text-[13px] text-ink-3">
+                                                {Number(item.total).toLocaleString()} <span className="text-ink-4">· {percentage}%</span>
+                                            </span>
+                                        </div>
+                                        <div className="h-1.5 w-full overflow-hidden rounded-[3px] bg-soft">
+                                            <motion.div
+                                                initial={{ width: 0 }}
+                                                animate={{ width: `${percentage}%` }}
+                                                className={cn("h-full rounded-[3px]", stageBar[item.status] ?? "bg-brand")}
+                                            />
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
-                    </div>
+                    )}
+                </Card>
 
-                    <div className="space-y-5">
-                        {distribution.map((item) => {
-                            const percentage = Math.round((item.total / (stats?.total_jobs || 1)) * 100);
+                {/* Popular plans */}
+                <Card className="p-5 xl:col-span-5">
+                    <CardHead
+                        title="Popular plans"
+                        subtitle="By successful payments"
+                        action={
+                            <Button size="sm" href="/admin/billing">
+                                Manage
+                            </Button>
+                        }
+                    />
+                    {popularPlans.length === 0 ? (
+                        <EmptyState icon={CreditCard} title="No plans yet" body="Create a plan to start selling credits." className="py-8" />
+                    ) : (
+                        <ul className="mt-4 divide-y divide-line">
+                            {popularPlans.map((plan) => (
+                                <li key={plan.id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-0">
+                                    <span className="flex h-9 min-w-9 shrink-0 items-center justify-center rounded-[10px] bg-soft px-2 font-mono text-xs font-medium text-ink-2">
+                                        ${plan.price_usd}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-sm font-medium leading-5 text-ink">{plan.name}</span>
+                                        <span className="block text-xs leading-4 text-ink-3">{plan.credits} credits</span>
+                                    </span>
+                                    <span className="shrink-0 text-right">
+                                        <span className="block font-mono text-sm font-medium text-ink">{plan.transactions_count}</span>
+                                        <span className="block text-xs leading-4 text-ink-4">{plan.transactions_count === 1 ? "sale" : "sales"}</span>
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </Card>
+            </div>
+
+            {/* Daily revenue trend */}
+            {dailyRevenue.length > 0 && (
+                <Card className="p-5">
+                    <CardHead
+                        title="Revenue"
+                        subtitle="Daily totals on recent days with successful payments"
+                        action={
+                            <Button size="sm" href="/admin/billing">
+                                Plans
+                            </Button>
+                        }
+                    />
+                    <div className="mt-8 flex h-44 items-end gap-[2px] sm:gap-2" role="list" aria-label="Daily revenue">
+                        {recentDays.map((day, idx) => {
+                            const total = Number(day?.total ?? 0);
+                            const height = (total / maxRev) * 100;
+                            const label = formatDay(String(day?.date ?? ""));
                             return (
-                                <div key={item.status} className="space-y-2">
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-xs font-black uppercase tracking-widest text-zinc-500">{item.status}</span>
-                                        <span className="text-xs font-black text-zinc-900">{item.total} ({percentage}%)</span>
-                                    </div>
-                                    <div className="h-2 w-full bg-zinc-50 rounded-full overflow-hidden">
+                                <div
+                                    key={`${day?.date ?? "day"}-${idx}`}
+                                    role="listitem"
+                                    aria-label={`${label}: $${total.toLocaleString()}`}
+                                    className="group flex h-full min-w-0 flex-1 flex-col items-center gap-2"
+                                >
+                                    <div className="flex w-full flex-1 items-end justify-center">
                                         <motion.div
-                                            initial={{ width: 0 }}
-                                            animate={{ width: `${percentage}%` }}
-                                            className="h-full bg-blue-600 rounded-full"
-                                        />
+                                            initial={{ height: 0 }}
+                                            animate={{ height: `${height}%` }}
+                                            className={cn(
+                                                "relative min-h-1.5 w-full max-w-10 rounded-md transition-colors group-hover:bg-brand",
+                                                idx === recentDays.length - 1 ? "bg-brand" : "bg-brand-200"
+                                            )}
+                                        >
+                                            <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-night px-2 py-1 font-mono text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                                ${total.toLocaleString()}
+                                            </span>
+                                        </motion.div>
                                     </div>
+                                    <span className="w-full truncate text-center text-[10px] leading-4 text-ink-4 sm:text-xs" aria-hidden>
+                                        <span className="sm:hidden">{label.split(" ")[0]}</span>
+                                        <span className="hidden sm:inline">{label}</span>
+                                    </span>
                                 </div>
                             );
                         })}
                     </div>
-                </div>
-
-                {/* Popular Plans */}
-                <div className="lg:col-span-12 xl:col-span-5 bg-white border border-zinc-100 rounded-2xl p-6">
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-zinc-50 flex items-center justify-center">
-                                <DollarSign className="h-4 w-4 text-zinc-400" />
-                            </div>
-                            <h4 className="text-sm font-black text-zinc-900">Popular Plans</h4>
-                        </div>
-                        <button
-                            onClick={() => window.location.href = "/admin/billing"}
-                            className="text-[10px] font-black text-blue-600 uppercase tracking-widest hover:underline"
-                        >
-                            Manage
-                        </button>
-                    </div>
-
-                    <div className="space-y-3">
-                        {popularPlans.map((plan) => (
-                            <div key={plan.id} className="flex items-center justify-between p-4 bg-zinc-50/50 rounded-xl border border-transparent hover:border-zinc-100 hover:bg-white transition-all">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-9 w-9 bg-white border border-zinc-100 rounded-xl flex items-center justify-center text-[10px] font-black text-emerald-600">
-                                        ${plan.price_usd}
-                                    </div>
-                                    <div>
-                                        <p className="text-xs font-black text-zinc-900 uppercase truncate max-w-35">{plan.name}</p>
-                                        <p className="text-[10px] font-bold text-zinc-400">{plan.credits} Credits</p>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <span className="block text-xs font-black text-zinc-900">{plan.transactions_count}</span>
-                                    <span className="block text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Sales</span>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
-
-            {/* Daily Revenue Trend */}
-            {dailyRevenue.length > 0 && (
-                <div className="bg-white border border-zinc-100 rounded-2xl p-6">
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-zinc-50 flex items-center justify-center">
-                                <TrendingUp className="h-4 w-4 text-zinc-400" />
-                            </div>
-                            <h4 className="text-sm font-black text-zinc-900">Revenue Velocity</h4>
-                        </div>
-                        <button
-                            onClick={() => window.location.href = "/admin/billing"}
-                            className="h-8 px-4 bg-zinc-900 text-white rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-zinc-800 transition-colors"
-                        >
-                            History
-                        </button>
-                    </div>
-
-                    <div className="flex items-end gap-2 h-40">
-                        {(() => {
-                            const safeDaily = (dailyRevenue ?? []).filter(d => d && typeof d === 'object');
-                            const totals = safeDaily.map(d => Number(d?.total ?? 0));
-                            const maxRev = totals.length ? Math.max(...totals, 1) : 1;
-                            return safeDaily.slice(-14).map((day) => {
-                                const total = Number(day?.total ?? 0);
-                                const height = (total / maxRev) * 100;
-                                const dateLabel = String(day?.date ?? '').split('-').slice(1).join('/');
-                                return (
-                                    <div key={day?.date ?? Math.random()} className="flex-1 flex flex-col items-center gap-2 group">
-                                        <div className="relative w-full">
-                                            <motion.div
-                                                initial={{ height: 0 }}
-                                                animate={{ height: `${height}%` }}
-                                                className="w-full bg-blue-100 group-hover:bg-blue-600 rounded-t-lg transition-colors min-h-1"
-                                            />
-                                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 bg-zinc-900 text-white text-[9px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50">
-                                                ${total}
-                                            </div>
-                                        </div>
-                                        <span className="text-[8px] font-black text-zinc-300 uppercase rotate-45 mt-3">{dateLabel}</span>
-                                    </div>
-                                );
-                            });
-                        })()}
-                    </div>
-                </div>
+                </Card>
             )}
 
-            {/* Growth Section */}
-            <div className="bg-zinc-900 rounded-2xl p-6 text-white overflow-hidden relative">
-                <div className="absolute top-0 right-0 p-8 opacity-10">
-                    <TrendingUp size={160} />
+            {/* Growth */}
+            <div className="flex flex-col gap-6 rounded-2xl bg-night p-7 text-white md:flex-row md:items-center">
+                <div className="min-w-0 flex-1 space-y-2.5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-[9px] py-1 text-xs font-medium leading-4 text-white">
+                        <TrendingUp className="h-3 w-3" />
+                        Last 30 days
+                    </span>
+                    <h2 className="text-[22px] font-medium leading-7 tracking-[-0.01em]">Recent growth</h2>
+                    <p className="max-w-[420px] text-sm leading-[21px] text-white/70">
+                        New sign-ups and jobs saved in the past 30 days.{" "}
+                        {stats?.active_users != null && (
+                            <>
+                                {Number(stats.active_users).toLocaleString()} people have saved at least one job.
+                            </>
+                        )}
+                    </p>
                 </div>
-                <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-                    <div>
-                        <h4 className="text-lg font-black mb-2">Recent Growth</h4>
-                        <p className="text-sm text-zinc-400 mb-6 max-w-sm">Platform engagement has increased this month. Monitor these metrics for system load.</p>
-                        <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-white/10 flex items-center justify-center">
-                                <Activity className="h-4 w-4 text-blue-400" />
-                            </div>
-                            <span className="text-xs font-black uppercase tracking-widest text-zinc-400">System performance optimal</span>
-                        </div>
+                <div className="grid shrink-0 grid-cols-2 gap-3 md:w-[360px]">
+                    <div className="rounded-xl bg-white/10 p-4">
+                        <div className="text-[13px] leading-[18px] text-white/60">New users</div>
+                        <div className="mt-1 text-[28px] font-medium leading-9 tracking-[-0.02em]">+{valueFormatter(stats?.growth?.users_30d)}</div>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div className="bg-white/10 rounded-2xl p-5 border border-white/10">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-1">+30d Users</p>
-                            <h5 className="text-3xl font-black">+{stats?.growth?.users_30d ?? 0}</h5>
-                        </div>
-                        <div className="bg-white/10 rounded-2xl p-5 border border-white/10">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-1">+30d Jobs</p>
-                            <h5 className="text-3xl font-black">+{stats?.growth?.jobs_30d ?? 0}</h5>
-                        </div>
+                    <div className="rounded-xl bg-white/10 p-4">
+                        <div className="text-[13px] leading-[18px] text-white/60">New jobs</div>
+                        <div className="mt-1 text-[28px] font-medium leading-9 tracking-[-0.02em]">+{valueFormatter(stats?.growth?.jobs_30d)}</div>
                     </div>
                 </div>
             </div>

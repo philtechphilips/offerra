@@ -1,18 +1,26 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-    Upload, FileText, Trash2, CheckCircle2, Loader2, Sparkles,
-    Briefcase, X, Copy, Zap, Linkedin, Twitter, Github,
-    Mail, Plus, ShieldCheck, ExternalLink, Search,
-    Globe, Link2, ToggleLeft, ToggleRight, MapPin
+    Upload, FileText, Sparkles, Plus, MoreVertical, Eye, Star, Wand2, Trash2,
+    Briefcase, Link2, MapPin, Linkedin, Github, Twitter, Globe, Copy, Check,
+    X, ExternalLink, Puzzle, RefreshCw, Loader2, Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
 import { useAuthStore } from "@/app/store/authStore";
 import { cn } from "@/app/lib/utils";
+import { CHROME_STORE_URL, EXTENSION_FLAG_KEY } from "@/app/lib/constants";
+import { useBillingEnabled } from "@/app/lib/useBillingEnabled";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import CVPreviewModal from "@/components/ui/CVPreviewModal";
+import { Button, Card, CardHead, Chip, EmptyState, PageHead, Segmented, initials } from "@/components/dashboard/ui";
+
+/** Gmail sync is paused while inbox scanning is being made reliable. Flip this to bring the card back. */
+const GMAIL_SYNC_READY = false;
 
 interface CVData {
     id: string;
@@ -24,85 +32,209 @@ interface CVData {
     created_at: string;
 }
 
-const GmailLogo = ({ className }: { className?: string }) => (
-    <svg viewBox="0 0 24 24" className={className} xmlns="http://www.w3.org/2000/svg">
-        <path d="M24 4.5v15c0 .85-.65 1.5-1.5 1.5H21V7.38l-9 6.75-9-6.75V21H1.5C.65 21 0 20.35 0 19.5v-15c0-.41.17-.8.47-1.09.3-.29.69-.41 1.03-.41h.5l10 7.5 10-7.5h.5c.34 0 .73.12 1.03.41.3.29.47.68.47 1.09z" fill="#EA4335" />
-    </svg>
-);
+type Platform = "linkedin" | "github" | "twitter" | "upwork";
+
+const PLATFORMS: { key: Platform; label: string; icon: ComponentType<{ className?: string }> }[] = [
+    { key: "linkedin", label: "LinkedIn", icon: Linkedin },
+    { key: "github", label: "GitHub", icon: Github },
+    { key: "twitter", label: "X", icon: Twitter },
+    { key: "upwork", label: "Upwork", icon: Briefcase },
+];
+
+const THEMES = [
+    { value: "modern", label: "Modern" },
+    { value: "minimalist", label: "Minimal" },
+    { value: "bento", label: "Bento" },
+] as const;
+
+const SOCIAL_FIELDS = [
+    { key: "linkedin_url", label: "LinkedIn", icon: Linkedin, placeholder: "https://linkedin.com/in/…" },
+    { key: "github_url", label: "GitHub", icon: Github, placeholder: "https://github.com/…" },
+    { key: "twitter_url", label: "X", icon: Twitter, placeholder: "https://x.com/…" },
+    { key: "portfolio_url", label: "Portfolio", icon: Link2, placeholder: "https://yourportfolio.com" },
+] as const;
 
 const GoogleIcon = () => (
-    <svg className="shrink-0" width="18" height="18" viewBox="0 0 24 24">
-        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-        <path d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z" fill="#FBBC05"/>
-        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335"/>
+    <svg className="shrink-0" width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+        <path d="M5.84 14.1c-.22-.66-.35-1.36-.35-2.1s.13-1.44.35-2.1V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l3.66-2.84z" fill="#FBBC05" />
+        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335" />
     </svg>
 );
 
-const DynamicCVRenderer = ({ data, depth = 0 }: { data: any, depth?: number }) => {
-    if (data === null || data === undefined) return null;
+function formatDay(value?: string | null) {
+    if (!value) return "";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    const sameYear = d.getFullYear() === new Date().getFullYear();
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) });
+}
 
-    if (typeof data === 'string' || typeof data === 'number' || typeof data === 'boolean') {
-        const strVal = data.toString();
-        if (strVal.length > 80) {
-            return (
-                <p className="text-sm leading-relaxed text-zinc-600 bg-zinc-50 p-4 rounded-xl border border-zinc-100 mt-1">
-                    {strVal}
-                </p>
-            );
-        }
-        return <span className="text-sm font-semibold text-zinc-900">{strVal}</span>;
-    }
+function humanise(key: string) {
+    return key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+}
 
-    if (Array.isArray(data)) {
-        if (data.length === 0) return null;
-        if (typeof data[0] === 'string' || typeof data[0] === 'number') {
-            return (
-                <div className="flex flex-wrap gap-2 mt-2">
-                    {data.map((item, idx) => (
-                        <span key={idx} className="px-3 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold border border-blue-100">
-                            {item}
-                        </span>
-                    ))}
-                </div>
-            );
-        }
-        return (
-            <div className="space-y-4 mt-3">
-                {data.map((item, idx) => (
-                    <div key={idx} className="bg-white border border-zinc-100 p-5 rounded-xl">
-                        <DynamicCVRenderer data={item} depth={depth + 1} />
-                    </div>
-                ))}
+function copy(text: string, label = "Copied") {
+    navigator.clipboard.writeText(text);
+    toast.success(label);
+}
+
+/* ---------- small pieces ---------- */
+
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={checked}
+            aria-label={label}
+            onClick={() => onChange(!checked)}
+            className={cn(
+                "relative h-6 w-10 shrink-0 rounded-full outline-none transition-colors focus-visible:ring-4 focus-visible:ring-brand/20",
+                checked ? "bg-brand" : "bg-line-strong"
+            )}
+        >
+            <span
+                className={cn(
+                    "absolute top-[3px] h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-[left]",
+                    checked ? "left-[19px]" : "left-[3px]"
+                )}
+            />
+        </button>
+    );
+}
+
+function Field({ label, htmlFor, hint, children }: { label: string; htmlFor: string; hint?: ReactNode; children: ReactNode }) {
+    return (
+        <div className="min-w-0 space-y-1.5">
+            <label htmlFor={htmlFor} className="block text-[13px] font-medium leading-[18px] text-ink-2">
+                {label}
+            </label>
+            {children}
+            {hint}
+        </div>
+    );
+}
+
+/** An input with a leading icon, styled like the Figma inputs. */
+function IconInput({
+    id,
+    icon: Icon,
+    prefix,
+    trailing,
+    className,
+    ...rest
+}: React.InputHTMLAttributes<HTMLInputElement> & {
+    icon: ComponentType<{ className?: string }>;
+    prefix?: string;
+    trailing?: ReactNode;
+}) {
+    return (
+        <div
+            className={cn(
+                "flex h-[42px] items-center gap-2 rounded-[10px] border border-line-strong bg-white px-3 transition-colors focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/10",
+                className
+            )}
+        >
+            <Icon className="h-[15px] w-[15px] shrink-0 text-ink-4" />
+            <div className="flex min-w-0 flex-1 items-center">
+                {prefix && <span className="shrink-0 select-none text-sm text-ink-4">{prefix}</span>}
+                <input
+                    id={id}
+                    className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-4"
+                    {...rest}
+                />
             </div>
-        );
-    }
+            {trailing}
+        </div>
+    );
+}
 
-    if (typeof data === 'object') {
-        return (
-            <div className={cn(
-                "grid grid-cols-1 gap-x-8 gap-y-6 mt-2",
-                depth === 0 ? "md:grid-cols-2" : "md:grid-cols-1"
-            )}>
-                {Object.entries(data).map(([key, value]) => {
-                    if (value === null || value === undefined || value === '') return null;
-                    const isFullWidthText = typeof value === 'string' && value.length > 150;
-                    const isComplex = typeof value === 'object';
-                    const colSpan = (isFullWidthText || isComplex) && depth === 0 ? 'md:col-span-2' : '';
-                    const title = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-
-                    return (
-                        <div key={key} className={cn("space-y-1.5", colSpan)}>
-                            <div className="text-[11px] font-black text-zinc-400 mb-2">{title}</div>
-                            <DynamicCVRenderer data={value} depth={depth + 1} />
-                        </div>
-                    );
-                })}
-            </div>
-        );
-    }
-    return null;
+type MenuItem = {
+    label: string;
+    icon: ComponentType<{ className?: string }>;
+    onClick?: () => void;
+    href?: string;
+    danger?: boolean;
+    hidden?: boolean;
 };
+
+function RowMenu({ label, items }: { label: string; items: MenuItem[] }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!open) return;
+        const onDown = (e: MouseEvent) => {
+            if (!ref.current?.contains(e.target as Node)) setOpen(false);
+        };
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+        document.addEventListener("mousedown", onDown);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", onDown);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [open]);
+
+    const itemClass = (danger?: boolean) =>
+        cn(
+            "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors",
+            danger ? "text-danger hover:bg-danger-bg" : "text-ink-2 hover:bg-soft hover:text-ink"
+        );
+
+    return (
+        <div ref={ref} className="relative">
+            <button
+                type="button"
+                aria-label={label}
+                aria-haspopup="menu"
+                aria-expanded={open}
+                onClick={() => setOpen((o) => !o)}
+                className={cn(
+                    "flex h-8 w-8 items-center justify-center rounded-lg text-ink-4 transition-colors hover:bg-soft hover:text-ink",
+                    open && "bg-soft text-ink"
+                )}
+            >
+                <MoreVertical className="h-4 w-4" />
+            </button>
+            {open && (
+                <div
+                    role="menu"
+                    className="absolute right-0 top-9 z-20 w-52 rounded-xl border border-line bg-white p-1 shadow-[0_16px_40px_-16px_rgba(29,29,39,0.25)]"
+                >
+                    {items
+                        .filter((i) => !i.hidden)
+                        .map(({ label: text, icon: Icon, onClick, href, danger }) =>
+                            href ? (
+                                <Link key={text} role="menuitem" href={href} className={itemClass(danger)}>
+                                    <Icon className="h-4 w-4 shrink-0" />
+                                    {text}
+                                </Link>
+                            ) : (
+                                <button
+                                    key={text}
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                        setOpen(false);
+                                        onClick?.();
+                                    }}
+                                    className={itemClass(danger)}
+                                >
+                                    <Icon className="h-4 w-4 shrink-0" />
+                                    {text}
+                                </button>
+                            )
+                        )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/* ---------- page ---------- */
 
 export default function ProfilePage() {
     const { user, setUser } = useAuthStore();
@@ -113,22 +245,24 @@ export default function ProfilePage() {
     const [previewCv, setPreviewCv] = useState<CVData | null>(null);
     const [isGeneratingBios, setIsGeneratingBios] = useState(false);
     const [biosData, setBiosData] = useState<any>(null);
-    const [isBiosModalOpen, setIsBiosModalOpen] = useState(false);
+    const [biosPlatform, setBiosPlatform] = useState<Platform | null>(null);
     const [isConnectingGmail, setIsConnectingGmail] = useState(false);
+    const [confirmDisconnect, setConfirmDisconnect] = useState(false);
     const [cvToDelete, setCvToDelete] = useState<CVData | null>(null);
-    const [confirmModal, setConfirmModal] = useState<{ title: string; description: string; confirmLabel?: string; onConfirm: () => void } | null>(null);
+    const [extensionAdded, setExtensionAdded] = useState(false);
+    const billingEnabled = useBillingEnabled();
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const [profileSettings, setProfileSettings] = useState({
-        username: '',
+        username: "",
         public_profile_enabled: false,
-        location: '',
-        linkedin_url: '',
-        github_url: '',
-        twitter_url: '',
-        portfolio_url: '',
-        professional_headline: '',
-        profile_theme: 'modern',
+        location: "",
+        linkedin_url: "",
+        github_url: "",
+        twitter_url: "",
+        portfolio_url: "",
+        professional_headline: "",
+        profile_theme: "modern",
     });
     const [isDeducing, setIsDeducing] = useState(false);
     const [usernameAvailable, setUsernameAvailable] = useState<null | boolean>(null);
@@ -136,28 +270,36 @@ export default function ProfilePage() {
     const [isSavingProfile, setIsSavingProfile] = useState(false);
     const usernameDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+    // Set once the person edits the form, so a late refresh of their account doesn't overwrite their typing.
+    const formDirtyRef = useRef(false);
+
+    const fillForm = (u: typeof user) => {
+        if (!u || formDirtyRef.current) return;
+        setProfileSettings({
+            username: u.username ?? "",
+            public_profile_enabled: u.public_profile_enabled ?? false,
+            location: u.location ?? "",
+            linkedin_url: u.linkedin_url ?? "",
+            github_url: u.github_url ?? "",
+            twitter_url: u.twitter_url ?? "",
+            portfolio_url: u.portfolio_url ?? "",
+            professional_headline: u.professional_headline ?? "",
+            profile_theme: u.profile_theme ?? "modern",
+        });
+    };
+
     useEffect(() => {
-        if (user) {
-            setProfileSettings({
-                username: (user as any).username ?? '',
-                public_profile_enabled: (user as any).public_profile_enabled ?? false,
-                location: (user as any).location ?? '',
-                linkedin_url: (user as any).linkedin_url ?? '',
-                github_url: (user as any).github_url ?? '',
-                twitter_url: (user as any).twitter_url ?? '',
-                portfolio_url: (user as any).portfolio_url ?? '',
-                professional_headline: (user as any).professional_headline ?? '',
-                profile_theme: (user as any).profile_theme ?? 'modern',
-            });
-        }
+        fillForm(user);
+        // Only when a different user signs in; the fresh copy from /user is applied after it loads below.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.id]);
 
     const fetchCVs = async () => {
         setIsLoading(true);
         try {
-            const res = await api.get('/cv');
+            const res = await api.get("/cv");
             setCvs(res.data.cvs || []);
-        } catch (err: any) {
+        } catch {
             toast.error("Failed to load your resumes.");
             setCvs([]);
         } finally {
@@ -165,33 +307,54 @@ export default function ProfilePage() {
         }
     };
 
+    const refreshUser = async () => {
+        try {
+            const res = await api.get("/user");
+            if (res.data) {
+                setUser(res.data);
+                fillForm(res.data);
+            }
+        } catch (err) {
+            console.error("Failed to refresh user data", err);
+        }
+    };
+
     useEffect(() => {
         fetchCVs();
+        setExtensionAdded(localStorage.getItem(EXTENSION_FLAG_KEY) === "1");
 
         const urlParams = new URLSearchParams(window.location.search);
-        const success = urlParams.get('success');
-        const error = urlParams.get('error');
+        const success = urlParams.get("success");
+        const error = urlParams.get("error");
 
         if (success || error) {
-            window.history.replaceState({}, document.title, window.location.pathname);
+            window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
         }
 
         (async () => {
             await refreshUser();
-            if (success === 'google_connected') {
+            if (success === "google_connected") {
                 toast.success("Gmail connected successfully!");
             } else if (error) {
-                toast.error(`Connection failed: ${error.replace(/_/g, ' ')}`);
+                toast.error(`Connection failed: ${error.replace(/_/g, " ")}`);
             }
         })();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    /* ---------- resumes ---------- */
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
         if (fileInputRef.current) fileInputRef.current.value = "";
-        const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
-        if (!allowedTypes.includes(file.type) && !file.name.endsWith('.md')) {
+        const allowedTypes = [
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "text/plain",
+        ];
+        if (!allowedTypes.includes(file.type) && !file.name.endsWith(".md")) {
             toast.error("Please upload a PDF, Word, or TXT file.");
             return;
         }
@@ -204,20 +367,14 @@ export default function ProfilePage() {
         setIsUploading(true);
         const loadingId = toast.loading("Analyzing your resume...");
         try {
-            const res = await api.post('/cv/upload', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
+            await api.post("/cv/upload", formData, { headers: { "Content-Type": "multipart/form-data" } });
             toast.success("Resume uploaded successfully!", { id: loadingId });
             fetchCVs();
-        } catch (err: any) {
+        } catch {
             toast.error("Failed to upload. Please try again.", { id: loadingId });
         } finally {
             setIsUploading(false);
         }
-    };
-
-    const handleDeleteCV = (cv: CVData) => {
-        setCvToDelete(cv);
     };
 
     const confirmDelete = async () => {
@@ -229,7 +386,7 @@ export default function ProfilePage() {
             await api.delete(`/cv/${id}`);
             toast.success("Resume deleted!");
             fetchCVs();
-        } catch (err: any) {
+        } catch {
             toast.error("Failed to delete resume.");
         } finally {
             setIsDeleting(null);
@@ -237,62 +394,58 @@ export default function ProfilePage() {
     };
 
     const handleActivateCV = async (id: string) => {
-        const loadingId = toast.loading("Updating your active resume...");
+        const loadingId = toast.loading("Updating your default resume...");
         try {
             await api.put(`/cv/${id}/activate`);
-            toast.success("Resume activated!", { id: loadingId });
+            toast.success("Default resume updated!", { id: loadingId });
             fetchCVs();
-        } catch (err: any) {
-            toast.error("Failed to activate resume.", { id: loadingId });
+        } catch {
+            toast.error("Failed to update your default resume.", { id: loadingId });
         }
     };
 
-    const handleGenerateBios = async () => {
+    /* ---------- bios ---------- */
+
+    const handleGenerateBios = async (open: Platform = biosPlatform ?? "linkedin") => {
         setIsGeneratingBios(true);
-        const loadingId = toast.loading("Creating professional bios for you...");
+        const loadingId = toast.loading("Writing bios from your resume...");
         try {
-            const res = await api.post('/cv/generate-bios');
+            const res = await api.post("/cv/generate-bios");
             setBiosData(res.data);
-            setIsBiosModalOpen(true);
-            toast.success("Bios generated!", { id: loadingId });
-        } catch (err: any) {
+            setBiosPlatform(open);
+            toast.success("Bios ready!", { id: loadingId });
+        } catch {
             toast.error("Failed to generate bios. Make sure you have an active resume.", { id: loadingId });
         } finally {
             setIsGeneratingBios(false);
         }
     };
 
+    const openBios = (platform: Platform = "linkedin") => {
+        if (biosData) setBiosPlatform(platform);
+        else handleGenerateBios(platform);
+    };
+
+    /* ---------- gmail (paused) ---------- */
+
     const handleConnectGmail = async () => {
         setIsConnectingGmail(true);
         try {
-            const res = await api.get('/auth/google/redirect');
+            const res = await api.get("/auth/google/redirect");
             const url = res.data?.url;
-            if (url) {
-                window.location.href = url;
-            }
-        } catch (err) {
+            if (url) window.location.href = url;
+        } catch {
             toast.error("Failed to initiate Google connection.");
             setIsConnectingGmail(false);
-        }
-    };
-
-    const refreshUser = async () => {
-        try {
-            const res = await api.get('/user');
-            if (res.data) {
-                setUser(res.data);
-            }
-        } catch (err) {
-            console.error("Failed to refresh user data", err);
         }
     };
 
     const handleSyncGmail = async () => {
         setIsConnectingGmail(true);
         try {
-            await api.post('/auth/google/sync');
+            await api.post("/auth/google/sync");
             toast.success("Sync started in the background!");
-        } catch (err) {
+        } catch {
             toast.error("Sync failed to start.");
         } finally {
             setIsConnectingGmail(false);
@@ -300,31 +453,33 @@ export default function ProfilePage() {
     };
 
     const handleDisconnectGmail = async () => {
-        setConfirmModal(null);
         setIsConnectingGmail(true);
         try {
-            const res = await api.post('/auth/google/disconnect');
+            const res = await api.post("/auth/google/disconnect");
             const u = res.data?.user ?? res.data;
             if (u) setUser(u);
             toast.success("Google account disconnected and access revoked.");
-        } catch (err) {
+        } catch {
             toast.error("Failed to disconnect Gmail.");
         } finally {
             setIsConnectingGmail(false);
+            setConfirmDisconnect(false);
         }
     };
 
+    /* ---------- public profile ---------- */
 
     const handleUsernameChange = (value: string) => {
-        const sanitized = value.toLowerCase().replace(/[^a-z0-9\-]/g, '');
-        setProfileSettings(prev => ({ ...prev, username: sanitized }));
+        const sanitized = value.toLowerCase().replace(/[^a-z0-9-]/g, "");
+        formDirtyRef.current = true;
+        setProfileSettings((prev) => ({ ...prev, username: sanitized }));
         setUsernameAvailable(null);
         if (usernameDebounceRef.current) clearTimeout(usernameDebounceRef.current);
-        if (sanitized.length < 3) return;
+        if (sanitized.length < 3 || sanitized === user?.username) return;
         usernameDebounceRef.current = setTimeout(async () => {
             setIsCheckingUsername(true);
             try {
-                const res = await api.get('/profile/check-username', { params: { username: sanitized } });
+                const res = await api.get("/profile/check-username", { params: { username: sanitized } });
                 setUsernameAvailable(res.data.available);
             } catch {
                 setUsernameAvailable(null);
@@ -337,9 +492,10 @@ export default function ProfilePage() {
     const saveProfileSettings = async () => {
         setIsSavingProfile(true);
         try {
-            const res = await api.put('/profile/settings', profileSettings);
+            const res = await api.put("/profile/settings", profileSettings);
             const u = res.data?.user ?? res.data;
             if (u) setUser(u);
+            formDirtyRef.current = false;
             toast.success("Public profile saved!");
         } catch (err: any) {
             toast.error(err.response?.data?.message || "Failed to save profile.");
@@ -350,11 +506,12 @@ export default function ProfilePage() {
 
     const handleDeduceFromCV = async () => {
         setIsDeducing(true);
-        const loadingId = toast.loading("AI is analyzing your resume to deduce profile details...");
+        const loadingId = toast.loading("Reading your resume to fill in your profile...");
         try {
-            const res = await api.post('/profile/deduce');
+            const res = await api.post("/profile/deduce");
             const deduced = res.data?.deduced ?? {};
-            setProfileSettings(prev => ({
+            formDirtyRef.current = true;
+            setProfileSettings((prev) => ({
                 ...prev,
                 location: deduced?.location || prev.location,
                 linkedin_url: deduced?.linkedin_url || prev.linkedin_url,
@@ -363,881 +520,653 @@ export default function ProfilePage() {
                 portfolio_url: deduced?.portfolio_url || prev.portfolio_url,
                 professional_headline: deduced?.professional_headline || prev.professional_headline,
             }));
-            toast.success("Profile fields autofilled! Don't forget to save.", { id: loadingId });
+            toast.success("Filled from your resume. Don't forget to save.", { id: loadingId });
         } catch (err: any) {
-            toast.error(err.response?.data?.error || "Failed to deduce profile from CV.", { id: loadingId });
+            toast.error(err.response?.data?.error || "Failed to read your resume.", { id: loadingId });
         } finally {
             setIsDeducing(false);
         }
     };
 
-    const getInitials = (name?: string) => {
-        if (!name) return "U";
-        return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+    const setField = (key: keyof typeof profileSettings, value: string | boolean) => {
+        formDirtyRef.current = true;
+        setProfileSettings((prev) => ({ ...prev, [key]: value }));
     };
 
-    const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric'
-        });
-    };
+    /* ---------- derived ---------- */
 
     const activeCv = cvs.find((cv) => cv.is_active) || cvs[0] || null;
-    const parsed = activeCv?.parsed_data;
-    const skills = Array.isArray(parsed?.skills) ? parsed.skills.slice(0, 10) : [];
-    const workExperience = Array.isArray(parsed?.work_experience) ? parsed.work_experience.slice(0, 3) : [];
-    const currentTitle = parsed?.current_title || parsed?.headline || "Professional";
-    const yearsOfExperience = parsed?.years_of_experience || parsed?.work_experience?.length || 0;
+    const headline =
+        user?.professional_headline || activeCv?.parsed_data?.current_title || activeCv?.parsed_data?.headline || "";
+    const identityLine = [headline, user?.location].filter(Boolean).join(" · ") || user?.email || "";
+    const publicUrl = profileSettings.username ? `offerra.click/u/${profileSettings.username}` : "";
+    const isLive = Boolean(user?.public_profile_enabled && user?.username);
 
-    const gmailStatus = user?.google_account?.status;
-    const isGmailConnected = !!user?.google_account;
-    const isGmailExpired = gmailStatus === 'disconnected';
+    const gmailConnected = !!user?.google_account;
+    const gmailExpired = user?.google_account?.status === "disconnected";
+
+    const markExtension = () => {
+        localStorage.setItem(EXTENSION_FLAG_KEY, "1");
+        setExtensionAdded(true);
+    };
 
     return (
-        <div className="w-full min-h-screen pb-20">
-            <input type="file" className="hidden" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,.doc,.docx,.txt" />
+        <div className="space-y-6 pb-16">
+            <input
+                type="file"
+                className="hidden"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                accept=".pdf,.doc,.docx,.txt"
+            />
 
-            <div className="w-full px-4 sm:px-8 space-y-6">
-
-                {/* Page header */}
-                <div className="flex flex-col gap-4 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <h1 className="text-2xl font-black tracking-tight text-zinc-900">Profile</h1>
-                        <p className="text-sm text-zinc-400 mt-0.5">Manage your resumes and account settings</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <button
-                            type="button"
-                            onClick={() => biosData ? setIsBiosModalOpen(true) : handleGenerateBios()}
-                            disabled={isGeneratingBios || cvs.length === 0}
-                            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg border border-zinc-200 bg-white text-xs font-bold text-zinc-700 hover:bg-zinc-50 transition-all disabled:opacity-40"
+            <PageHead
+                title="Profile"
+                subtitle="Manage your resumes, connections and public profile."
+                actions={
+                    <>
+                        <Button
+                            icon={Sparkles}
+                            onClick={() => openBios()}
+                            loading={isGeneratingBios}
+                            disabled={cvs.length === 0}
                         >
-                            {isGeneratingBios ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                             {biosData ? "View bios" : "Generate bios"}
-                        </button>
-                        <button
-                            type="button"
+                        </Button>
+                        <Button
+                            variant="primary"
+                            icon={Upload}
                             onClick={() => fileInputRef.current?.click()}
-                            disabled={isUploading}
-                            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700 transition-all disabled:opacity-40"
+                            loading={isUploading}
                         >
-                            {isUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                             Upload resume
-                        </button>
-                    </div>
-                </div>
+                        </Button>
+                    </>
+                }
+            />
 
-                {/* Identity bar */}
-                <div className="flex flex-wrap items-center gap-4 p-4 rounded-2xl border border-zinc-100 bg-white">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-base font-black text-white">
-                        {getInitials(user?.name)}
+            {/* Identity */}
+            <Card className="flex flex-wrap items-center gap-4 p-5">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand text-lg font-medium text-white">
+                    {initials(user?.name)}
+                </span>
+                <div className="min-w-0 flex-1">
+                    <div className="truncate text-lg font-medium leading-6 tracking-[-0.01em] text-ink">
+                        {user?.name || "Your name"}
                     </div>
-                    <div className="flex-1 min-w-0">
-                        <p className="text-sm font-black text-zinc-900 truncate">{user?.name || "Your Name"}</p>
-                        <p className="text-xs text-zinc-400 truncate">{user?.email}</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-600 border border-blue-100">
-                            <ShieldCheck className="h-3 w-3" />
-                            {user?.plan?.name || "Starter Pack"}
-                        </span>
-                        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100">
+                    <div className="mt-0.5 truncate text-sm leading-5 text-ink-3">{identityLine}</div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Chip tone="blue" size="md">
+                        {user?.plan?.name || "Starter pack"}
+                    </Chip>
+                    {billingEnabled === false && (
+                        <Chip tone="green" size="md" dot>
                             Free mode active
-                        </span>
-                        {activeCv ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-100">
-                                <CheckCircle2 className="h-3 w-3" />
-                                Resume active
-                            </span>
-                        ) : (
-                            <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-600 border border-amber-100">
-                                No resume
-                            </span>
-                        )}
-                    </div>
+                        </Chip>
+                    )}
+                    {billingEnabled && (
+                        <Chip tone="gray" size="md">
+                            {(user?.credits ?? 0).toLocaleString()} credits
+                        </Chip>
+                    )}
                 </div>
+            </Card>
 
-                {/* Main content grid */}
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-
-                    {/* Left col: resumes + insights */}
-                    <div className="space-y-6 lg:col-span-2">
-
-                        {/* Resumes card */}
-                        <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                            <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-50">
-                                <div className="flex items-center gap-3">
-                                    <FileText className="h-4 w-4 text-blue-600" />
-                                    <span className="text-sm font-black text-zinc-900">My Resumes</span>
-                                    <span className="text-xs text-zinc-400">{cvs.length} {cvs.length === 1 ? 'file' : 'files'}</span>
-                                </div>
-                            </div>
-
-                            {isLoading ? (
-                                <div className="flex items-center justify-center py-16 text-zinc-300">
-                                    <Loader2 className="h-8 w-8 animate-spin" />
-                                </div>
-                            ) : cvs.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-                                    <div className="h-14 w-14 rounded-2xl bg-zinc-50 flex items-center justify-center mb-4">
-                                        <Upload className="h-6 w-6 text-zinc-300" />
-                                    </div>
-                                    <p className="text-sm font-bold text-zinc-900 mb-1">No resumes yet</p>
-                                    <p className="text-xs text-zinc-400 mb-6 max-w-xs">Upload a resume to unlock AI-powered job matching, bio generation, and more.</p>
-                                    <button
-                                        type="button"
-                                        onClick={() => fileInputRef.current?.click()}
-                                        className="inline-flex items-center gap-2 h-10 px-6 rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700 transition-all"
-                                    >
-                                        <Plus className="h-3.5 w-3.5" />
-                                        Select File
-                                    </button>
-                                </div>
-                            ) : (
-                                <div className="divide-y divide-zinc-50">
-                                    {cvs.map((cv) => (
-                                        <div key={cv.id} className="group flex items-center gap-4 px-6 py-4 hover:bg-zinc-50/50 transition-colors">
-                                            <div className={cn(
-                                                "h-9 w-9 shrink-0 flex items-center justify-center rounded-lg",
-                                                cv.is_active ? "bg-blue-600 text-white" : "bg-zinc-100 text-zinc-400"
-                                            )}>
-                                                <FileText className="h-4 w-4" />
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2">
-                                                    <p className="text-sm font-bold text-zinc-900 truncate">
-                                                        {cv.profile_name || cv.filename}
-                                                    </p>
-                                                    {cv.is_active && (
-                                                        <span className="shrink-0 text-[10px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">
-                                                            Active
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <p className="text-[11px] text-zinc-400 mt-0.5">Uploaded {formatDate(cv.created_at)}</p>
-                                            </div>
-                                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button
-                                                    onClick={() => setPreviewCv(cv)}
-                                                    className="h-8 px-3 rounded-lg text-[11px] font-bold text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-all"
-                                                >
-                                                    View
-                                                </button>
-                                                {!cv.is_active && (
-                                                    <button
-                                                        onClick={() => handleActivateCV(cv.id)}
-                                                        className="h-8 px-3 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 transition-all"
-                                                    >
-                                                        Activate
-                                                    </button>
-                                                )}
-                                                {cv.is_active && (
-                                                    <a
-                                                        href={`/dashboard/optimizer?edit=${cv.id}`}
-                                                        className="h-8 px-3 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 transition-all inline-flex items-center"
-                                                    >
-                                                        Optimize
-                                                    </a>
-                                                )}
-                                                <button
-                                                    onClick={() => handleDeleteCV(cv)}
-                                                    disabled={isDeleting === cv.id}
-                                                    className="h-8 w-8 flex items-center justify-center rounded-lg text-zinc-300 hover:text-red-500 hover:bg-red-50 transition-all"
-                                                >
-                                                    {isDeleting === cv.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    ))}
-
-                                    {/* Upload row */}
-                                    <button
-                                        type="button"
-                                        onClick={() => fileInputRef.current?.click()}
-                                        disabled={isUploading}
-                                        className="w-full flex items-center gap-4 px-6 py-4 hover:bg-zinc-50 transition-colors text-left disabled:opacity-50"
-                                    >
-                                        <div className="h-9 w-9 shrink-0 flex items-center justify-center rounded-lg border-2 border-dashed border-zinc-200 text-zinc-300">
-                                            {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                                        </div>
-                                        <span className="text-sm font-bold text-zinc-400">Upload new version</span>
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Resume insights */}
-                        {cvs.length > 0 && (
-                            <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                                <div className="flex items-center gap-3 px-6 py-4 border-b border-zinc-50">
-                                    <Zap className="h-4 w-4 text-blue-600" />
-                                    <span className="text-sm font-black text-zinc-900">Resume Insights</span>
-                                    {activeCv && <span className="text-xs text-zinc-400 truncate">{activeCv.profile_name || activeCv.filename}</span>}
-                                </div>
-
-                                {!parsed ? (
-                                    <div className="flex items-center justify-center py-12 text-zinc-300">
-                                        <Loader2 className="h-8 w-8 animate-spin" />
-                                    </div>
-                                ) : (
-                                    <div className="p-6 space-y-6">
-                                        {/* Stats row */}
-                                        <div className="grid grid-cols-3 gap-3">
-                                            <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-100">
-                                                <p className="text-[10px] font-black text-zinc-400 mb-1.5">Focus</p>
-                                                <p className="text-xs font-black text-zinc-900 leading-tight">{currentTitle}</p>
-                                            </div>
-                                            <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-100">
-                                                <p className="text-[10px] font-black text-zinc-400 mb-1.5">Skills</p>
-                                                <p className="text-2xl font-black text-zinc-900">{skills.length}</p>
-                                            </div>
-                                            <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-100">
-                                                <p className="text-[10px] font-black text-zinc-400 mb-1.5">Experience</p>
-                                                <p className="text-2xl font-black text-zinc-900">{yearsOfExperience}<span className="text-xs font-bold text-zinc-400 ml-1">yrs</span></p>
-                                            </div>
-                                        </div>
-
-                                        {parsed.summary && (
-                                            <div>
-                                                <p className="text-[11px] font-black text-zinc-400 mb-2">Summary</p>
-                                                <p className="text-sm text-zinc-600 leading-relaxed bg-zinc-50 p-4 rounded-xl border border-zinc-100">{parsed.summary}</p>
-                                            </div>
-                                        )}
-
-                                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-                                            <div>
-                                                <p className="text-[11px] font-black text-zinc-400 mb-3">Top Skills</p>
-                                                {skills.length > 0 ? (
-                                                    <div className="flex flex-wrap gap-2">
-                                                        {skills.map((skill: string, idx: number) => (
-                                                            <span key={idx} className="px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-100 text-xs font-bold text-zinc-700">
-                                                                {skill}
-                                                            </span>
-                                                        ))}
-                                                    </div>
-                                                ) : (
-                                                    <p className="text-xs text-zinc-400 italic">No skills listed.</p>
-                                                )}
-                                            </div>
-
-                                            <div>
-                                                <p className="text-[11px] font-black text-zinc-400 mb-3">Recent Experience</p>
-                                                {workExperience.length > 0 ? (
-                                                    <div className="space-y-2">
-                                                        {workExperience.map((role: any, idx: number) => (
-                                                            <div key={idx} className="flex items-center gap-3 p-3 rounded-xl bg-zinc-50 border border-zinc-100">
-                                                                <div className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg bg-white border border-zinc-100">
-                                                                    <Briefcase className="h-3.5 w-3.5 text-zinc-400" />
-                                                                </div>
-                                                                <div className="min-w-0">
-                                                                    <p className="text-xs font-bold text-zinc-900 truncate">{role.title || role.position || "Untitled"}</p>
-                                                                    <p className="text-[10px] text-zinc-400 truncate">{role.company || role.organization || "Company"}</p>
-                                                                </div>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                ) : (
-                                                    <p className="text-xs text-zinc-400 italic">No work history found.</p>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Right sidebar */}
-                    <div className="space-y-6">
-
-                        {/* Gmail sync card — temporarily disabled, shown as "Coming soon".
-                            Restore the original UI below when the sync feature is ready. */}
-                        <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                            <div className="flex items-center gap-3 px-6 py-4 border-b border-zinc-50">
-                                <GmailLogo className="h-4 w-4" />
-                                <span className="text-sm font-black text-zinc-900">Gmail Sync</span>
-                                <span className="ml-auto text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-100">
-                                    Coming soon
-                                </span>
-                            </div>
-
-                            <div className="p-5 space-y-4">
-                                <p className="text-xs text-zinc-500 leading-relaxed">
-                                    We&apos;re polishing automated inbox scanning so it can detect interview invites and status updates reliably. You&apos;ll be able to connect your Gmail here soon.
-                                </p>
-
-                                <button
-                                    type="button"
-                                    disabled
-                                    aria-disabled="true"
-                                    title="Coming soon"
-                                    className="w-full h-10 rounded-lg bg-zinc-50 border border-zinc-200 text-xs font-bold text-zinc-400 flex items-center justify-center gap-2 cursor-not-allowed"
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+                {/* Left */}
+                <div className="min-w-0 space-y-6">
+                    {/* Resumes */}
+                    <Card>
+                        <CardHead
+                            className="border-b border-line px-5 pb-3.5 pt-[18px]"
+                            title="My resumes"
+                            subtitle={
+                                isLoading
+                                    ? "Loading…"
+                                    : `${cvs.length} ${cvs.length === 1 ? "file" : "files"} · used across every AI tool`
+                            }
+                            action={
+                                <Button
+                                    size="sm"
+                                    icon={Plus}
+                                    onClick={() => fileInputRef.current?.click()}
+                                    disabled={isUploading}
                                 >
-                                    <GoogleIcon />
-                                    Connect Gmail · Coming soon
-                                </button>
+                                    Add
+                                </Button>
+                            }
+                        />
 
-                                <p className="text-[11px] text-zinc-400 text-center">Secure OAuth 2.0 · read-only access</p>
-                            </div>
-                        </div>
-
-                        {/* Original Gmail sync card — re-enable when sync is ready.
-                        <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                            <div className="flex items-center gap-3 px-6 py-4 border-b border-zinc-50">
-                                <GmailLogo className="h-4 w-4" />
-                                <span className="text-sm font-black text-zinc-900">Gmail Sync</span>
-                                <span className={cn(
-                                    "ml-auto h-2 w-2 rounded-full",
-                                    isGmailConnected && !isGmailExpired ? "bg-emerald-500" :
-                                    isGmailExpired ? "bg-amber-400" : "bg-zinc-200"
-                                )} />
-                            </div>
-
-                            <div className="p-5 space-y-4">
-                                {isGmailConnected && (
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-bold text-zinc-700 truncate">{user?.google_account?.email}</p>
-                                            <p className="text-[11px] text-zinc-400 mt-0.5">
-                                                {isGmailExpired ? "Session expired" : `Last sync: ${user?.google_account?.last_synced_at ? formatDate(user.google_account.last_synced_at) : 'Never'}`}
-                                            </p>
-                                        </div>
-                                        <button
-                                            onClick={() => setConfirmModal({
-                                                title: "Disconnect Google",
-                                                description: "Are you sure you want to disconnect your Google account? Email syncing will stop until you reconnect.",
-                                                confirmLabel: "Disconnect",
-                                                onConfirm: handleDisconnectGmail,
-                                            })}
-                                            disabled={isConnectingGmail}
-                                            className="h-8 w-8 flex items-center justify-center rounded-lg text-zinc-300 hover:text-red-500 hover:bg-red-50 transition-all disabled:opacity-40"
-                                            title="Disconnect"
-                                        >
-                                            <Trash2 className="h-3.5 w-3.5" />
-                                        </button>
-                                    </div>
-                                )}
-
-                                {isGmailExpired && (
-                                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-100">
-                                        <p className="text-xs font-bold text-amber-700">Your session has expired. Please reconnect to resume scanning.</p>
-                                    </div>
-                                )}
-
-                                {!isGmailConnected || isGmailExpired ? (
-                                    <button
-                                        onClick={handleConnectGmail}
-                                        disabled={isConnectingGmail}
-                                        className="w-full h-10 rounded-lg bg-white flex items-center justify-center disabled:opacity-40 transition-opacity"
-                                        style={{
-                                            border: '1px solid #747775',
-                                            fontFamily: 'Roboto, Arial, sans-serif',
-                                            fontSize: '14px',
-                                            fontWeight: 500,
-                                            color: '#1F1F1F',
-                                            paddingLeft: '12px',
-                                            paddingRight: '12px',
-                                            gap: '10px',
-                                        }}
-                                    >
-                                        <GoogleIcon />
-                                        {isConnectingGmail
-                                            ? <><Loader2 className="h-4 w-4 animate-spin inline mr-1" />Connecting...</>
-                                            : "Sign in with Google"}
-                                    </button>
-                                ) : (
-                                    <button
-                                        onClick={handleSyncGmail}
-                                        disabled={isConnectingGmail}
-                                        className="w-full h-10 rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700 transition-all flex items-center justify-center gap-2 disabled:opacity-40"
-                                    >
-                                        {isConnectingGmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
-                                        {isConnectingGmail ? "Syncing..." : "Sync inbox now"}
-                                    </button>
-                                )}
-
-                                <p className="text-[11px] text-zinc-400 text-center">Secure OAuth 2.0 · read-only access</p>
-                            </div>
-                        </div>
-                        */}
-
-                        {/* Social bios card */}
-                        <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                            <div className="flex items-center gap-3 px-6 py-4 border-b border-zinc-50">
-                                <Sparkles className="h-4 w-4 text-blue-600" />
-                                <span className="text-sm font-black text-zinc-900">Social Bios</span>
-                            </div>
-                            <div className="p-5 space-y-4">
-                                <p className="text-xs text-zinc-500 leading-relaxed">
-                                    Generate AI-written bios for LinkedIn, GitHub, Twitter, and Upwork from your active resume.
-                                </p>
-                                <button
-                                    onClick={() => biosData ? setIsBiosModalOpen(true) : handleGenerateBios()}
-                                    disabled={isGeneratingBios || cvs.length === 0}
-                                    className="w-full h-10 rounded-lg bg-zinc-900 text-xs font-bold text-white hover:bg-black transition-all flex items-center justify-center gap-2 disabled:opacity-40"
-                                >
-                                    {isGeneratingBios ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                                    {biosData ? "View generated bios" : "Generate bios"}
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Public Profile card */}
-                        <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                            <div className="flex items-center gap-3 px-6 py-4 border-b border-zinc-50">
-                                <Globe className="h-4 w-4 text-blue-600" />
-                                <span className="text-sm font-black text-zinc-900">Public Profile</span>
-                                {profileSettings.public_profile_enabled && profileSettings.username && (
-                                    <span className="ml-auto h-2 w-2 rounded-full bg-emerald-500" />
-                                )}
-                                <button
-                                    onClick={handleDeduceFromCV}
-                                    disabled={isDeducing || cvs.length === 0}
-                                    className={cn(
-                                        "ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-black transition-all",
-                                        "bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-100 disabled:opacity-50"
-                                    )}
-                                    title="Autofill from your active CV"
-                                >
-                                    {isDeducing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
-                                    AI Deduced
-                                </button>
-                            </div>
-                            <div className="p-5 space-y-4">
-                                {/* Toggle */}
-                                <div className="flex items-center justify-between">
-                                    <div>
-                                        <p className="text-xs font-bold text-zinc-700">Enable public page</p>
-                                        <p className="text-[11px] text-zinc-400 mt-0.5">Share your profile with anyone</p>
-                                    </div>
-                                    <button
-                                        onClick={() => setProfileSettings(prev => ({ ...prev, public_profile_enabled: !prev.public_profile_enabled }))}
-                                        className="transition-colors"
-                                    >
-                                        {profileSettings.public_profile_enabled
-                                            ? <ToggleRight className="h-7 w-7 text-blue-600" />
-                                            : <ToggleLeft className="h-7 w-7 text-zinc-300" />}
-                                    </button>
-                                </div>
-
-                                {/* Headline */}
-                                <div className="space-y-1.5">
-                                    <label className="text-[11px] font-black text-zinc-400">Professional Headline</label>
-                                    <div className="relative">
-                                        <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
-                                        <input
-                                            type="text"
-                                            value={profileSettings.professional_headline}
-                                            onChange={(e) => setProfileSettings(prev => ({ ...prev, professional_headline: e.target.value }))}
-                                            placeholder="Senior Software Engineer"
-                                            className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 text-xs text-zinc-700 focus:outline-none focus:border-blue-400 transition-colors bg-white"
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Username */}
-                                <div className="space-y-1.5">
-                                    <label className="text-[11px] font-black text-zinc-400">Username</label>
-                                    <div className="relative">
-                                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-zinc-400 font-bold select-none">@</span>
-                                        <input
-                                            type="text"
-                                            value={profileSettings.username}
-                                            onChange={(e) => handleUsernameChange(e.target.value)}
-                                            placeholder="yourname"
-                                            maxLength={30}
-                                            className="w-full h-9 pl-7 pr-8 rounded-lg border border-zinc-200 text-xs font-bold text-zinc-900 focus:outline-none focus:border-blue-400 transition-colors bg-white"
-                                        />
-                                        <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                                            {isCheckingUsername ? (
-                                                <Loader2 className="h-3 w-3 animate-spin text-zinc-300" />
-                                            ) : usernameAvailable === true ? (
-                                                <CheckCircle2 className="h-3 w-3 text-emerald-500" />
-                                            ) : usernameAvailable === false ? (
-                                                <X className="h-3 w-3 text-red-400" />
-                                            ) : null}
+                        {isLoading ? (
+                            <div className="divide-y divide-line">
+                                {[0, 1, 2].map((i) => (
+                                    <div key={i} className="flex items-center gap-3 px-5 py-3.5">
+                                        <div className="h-9 w-9 animate-pulse rounded-[9px] bg-soft" />
+                                        <div className="flex-1 space-y-2">
+                                            <div className="h-3.5 w-48 animate-pulse rounded bg-soft" />
+                                            <div className="h-3 w-28 animate-pulse rounded bg-soft" />
                                         </div>
                                     </div>
-                                    {usernameAvailable === false && (
-                                        <p className="text-[11px] text-red-500">Username is taken</p>
-                                    )}
-                                    {usernameAvailable === true && (
-                                        <p className="text-[11px] text-emerald-500">Username is available!</p>
-                                    )}
-                                </div>
-
-                                {/* Location */}
-                                <div className="space-y-1.5">
-                                    <label className="text-[11px] font-black text-zinc-400">Location</label>
-                                    <div className="relative">
-                                        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-3 w-3 text-zinc-400" />
-                                        <input
-                                            type="text"
-                                            value={profileSettings.location}
-                                            onChange={(e) => setProfileSettings(prev => ({ ...prev, location: e.target.value }))}
-                                            placeholder="Lagos, Nigeria"
-                                            className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 text-xs text-zinc-700 focus:outline-none focus:border-blue-400 transition-colors bg-white"
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Theme Selector */}
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-black text-zinc-400 uppercase tracking-wider">Interface Theme</label>
-                                    <div className="grid grid-cols-3 gap-2">
-                                        {[
-                                            { id: 'modern', label: 'Modern', desc: 'SaaS style' },
-                                            { id: 'minimalist', label: 'Minimalist', desc: 'Reader' },
-                                            { id: 'bento', label: 'Bento', desc: 'Elite Grid' },
-                                        ].map((theme) => (
+                                ))}
+                            </div>
+                        ) : cvs.length === 0 ? (
+                            <EmptyState
+                                icon={FileText}
+                                title="No resumes yet"
+                                body="Upload a resume to unlock CV matching, tailored rewrites, cover letters and bios."
+                                action={
+                                    <Button variant="primary" icon={Upload} onClick={() => fileInputRef.current?.click()} loading={isUploading}>
+                                        Upload resume
+                                    </Button>
+                                }
+                            />
+                        ) : (
+                            <ul className="divide-y divide-line">
+                                {cvs.map((cv) => {
+                                    const updated = formatDay(cv.parsed_at || cv.created_at);
+                                    const meta = [updated && `Updated ${updated}`, cv.profile_name].filter(Boolean).join(" · ");
+                                    return (
+                                        <li key={cv.id} className="flex items-center gap-3 px-5 py-3.5">
+                                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-soft text-danger">
+                                                <FileText className="h-[18px] w-[18px]" />
+                                            </span>
                                             <button
-                                                key={theme.id}
-                                                onClick={() => setProfileSettings(prev => ({ ...prev, profile_theme: theme.id as any }))}
-                                                className={cn(
-                                                    "flex flex-col items-center justify-center p-2 rounded-xl border-2 transition-all text-center",
-                                                    profileSettings.profile_theme === theme.id
-                                                        ? "border-blue-600 bg-blue-50/50"
-                                                        : "border-zinc-100 bg-zinc-50/50 hover:border-zinc-200"
-                                                )}
+                                                type="button"
+                                                onClick={() => setPreviewCv(cv)}
+                                                className="min-w-0 flex-1 text-left"
+                                                title="View what Offerra read from this resume"
                                             >
-                                                <span className={cn(
-                                                    "text-[10px] font-black",
-                                                    profileSettings.profile_theme === theme.id ? "text-blue-700" : "text-zinc-600"
-                                                )}>{theme.label}</span>
-                                                <span className="text-[9px] text-zinc-400 font-bold">{theme.desc}</span>
+                                                <span className="block truncate text-sm font-medium leading-5 text-ink hover:text-brand">
+                                                    {cv.filename || cv.profile_name || "Untitled resume"}
+                                                </span>
+                                                {meta && <span className="mt-px block truncate text-[13px] leading-[18px] text-ink-3">{meta}</span>}
                                             </button>
-                                        ))}
-                                    </div>
-                                </div>
+                                            {cv.is_active && <Chip tone="blue">Default</Chip>}
+                                            {isDeleting === cv.id ? (
+                                                <span className="flex h-8 w-8 items-center justify-center text-ink-4">
+                                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                                </span>
+                                            ) : (
+                                                <RowMenu
+                                                    label={`Actions for ${cv.filename}`}
+                                                    items={[
+                                                        { label: "View details", icon: Eye, onClick: () => setPreviewCv(cv) },
+                                                        { label: "Set as default", icon: Star, onClick: () => handleActivateCV(cv.id), hidden: cv.is_active },
+                                                        { label: "Tailor to a job", icon: Wand2, href: `/dashboard/optimizer?edit=${cv.id}` },
+                                                        { label: "Delete", icon: Trash2, onClick: () => setCvToDelete(cv), danger: true },
+                                                    ]}
+                                                />
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </Card>
 
-                                {/* Social links */}
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-black text-zinc-400">Social Links</label>
-                                    {([
-                                        { key: 'linkedin_url', Icon: Linkedin, placeholder: 'linkedin.com/in/...' },
-                                        { key: 'github_url', Icon: Github, placeholder: 'github.com/...' },
-                                        { key: 'twitter_url', Icon: Twitter, placeholder: 'x.com/...' },
-                                        { key: 'portfolio_url', Icon: Link2, placeholder: 'yourportfolio.com' },
-                                    ] as const).map(({ key, Icon, placeholder }) => (
-                                        <div key={key} className="relative">
-                                            <Icon className="absolute left-3 top-1/2 -translate-y-1/2 h-3 w-3 text-zinc-400" />
-                                            <input
-                                                type="url"
-                                                value={profileSettings[key]}
-                                                onChange={(e) => setProfileSettings(prev => ({ ...prev, [key]: e.target.value }))}
-                                                placeholder={placeholder}
-                                                className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 text-xs text-zinc-600 focus:outline-none focus:border-blue-400 transition-colors bg-white"
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
+                    {/* Public profile */}
+                    <Card id="public-profile" className="scroll-mt-6 space-y-4 p-5">
+                        <CardHead
+                            title={
+                                <span className="inline-flex items-center gap-2">
+                                    Public profile
+                                    {isLive && (
+                                        <Chip tone="green" dot>
+                                            Live
+                                        </Chip>
+                                    )}
+                                </span>
+                            }
+                            subtitle="Share a clean page with recruiters"
+                            action={
+                                <Switch
+                                    label="Public profile"
+                                    checked={profileSettings.public_profile_enabled}
+                                    onChange={(v) => setField("public_profile_enabled", v)}
+                                />
+                            }
+                        />
 
-                                {/* Share link preview */}
-                                {profileSettings.username && profileSettings.public_profile_enabled && (
-                                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 flex items-center gap-2">
-                                        <Globe className="h-3 w-3 text-blue-500 shrink-0" />
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <Field label="Headline" htmlFor="pp-headline">
+                                <IconInput
+                                    id="pp-headline"
+                                    icon={Briefcase}
+                                    value={profileSettings.professional_headline}
+                                    onChange={(e) => setField("professional_headline", e.target.value)}
+                                    placeholder="Backend Engineer"
+                                    maxLength={255}
+                                />
+                            </Field>
+                            <Field
+                                label="Username"
+                                htmlFor="pp-username"
+                                hint={
+                                    usernameAvailable === false ? (
+                                        <p className="text-xs text-danger">That username is taken.</p>
+                                    ) : usernameAvailable === true ? (
+                                        <p className="text-xs text-ok">Available.</p>
+                                    ) : profileSettings.username && profileSettings.username.length < 3 ? (
+                                        <p className="text-xs text-ink-4">At least 3 characters.</p>
+                                    ) : null
+                                }
+                            >
+                                <IconInput
+                                    id="pp-username"
+                                    icon={Link2}
+                                    prefix="offerra.click/u/"
+                                    value={profileSettings.username}
+                                    onChange={(e) => handleUsernameChange(e.target.value)}
+                                    placeholder="yourname"
+                                    maxLength={30}
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    trailing={
+                                        isCheckingUsername ? (
+                                            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-ink-4" />
+                                        ) : usernameAvailable === true ? (
+                                            <Check className="h-3.5 w-3.5 shrink-0 text-ok" />
+                                        ) : usernameAvailable === false ? (
+                                            <X className="h-3.5 w-3.5 shrink-0 text-danger" />
+                                        ) : null
+                                    }
+                                />
+                            </Field>
+                            <Field label="Location" htmlFor="pp-location">
+                                <IconInput
+                                    id="pp-location"
+                                    icon={MapPin}
+                                    value={profileSettings.location}
+                                    onChange={(e) => setField("location", e.target.value)}
+                                    placeholder="Lagos, Nigeria"
+                                    maxLength={100}
+                                />
+                            </Field>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            {SOCIAL_FIELDS.map(({ key, label, icon, placeholder }) => (
+                                <Field key={key} label={label} htmlFor={`pp-${key}`}>
+                                    <IconInput
+                                        id={`pp-${key}`}
+                                        type="url"
+                                        icon={icon}
+                                        value={profileSettings[key]}
+                                        onChange={(e) => setField(key, e.target.value)}
+                                        placeholder={placeholder}
+                                    />
+                                </Field>
+                            ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-3">
+                                <span className="text-[13px] font-medium text-ink-2">Page style</span>
+                                <Segmented
+                                    options={THEMES.map((t) => ({ value: t.value, label: t.label }))}
+                                    value={profileSettings.profile_theme as (typeof THEMES)[number]["value"]}
+                                    onChange={(v) => setField("profile_theme", v)}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                                {isLive && publicUrl ? (
+                                    <div className="flex items-center gap-1.5">
+                                        <Globe className="h-4 w-4 shrink-0 text-brand" />
                                         <a
-                                            href={`/u/${profileSettings.username}`}
+                                            href={`/u/${user?.username}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="text-[11px] font-bold text-blue-600 truncate hover:underline"
+                                            className="truncate text-[13px] font-medium text-brand hover:underline"
                                         >
-                                            offerra.click/u/{profileSettings.username}
+                                            offerra.click/u/{user?.username}
                                         </a>
                                         <button
-                                            onClick={() => {
-                                                navigator.clipboard.writeText(`https://offerra.click/u/${profileSettings.username}`);
-                                                toast.success("Link copied!");
-                                            }}
-                                            className="ml-auto shrink-0 text-blue-400 hover:text-blue-600 transition-colors"
+                                            type="button"
+                                            aria-label="Copy profile link"
+                                            onClick={() => copy(`https://offerra.click/u/${user?.username}`, "Link copied")}
+                                            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-4 hover:bg-soft hover:text-ink"
                                         >
-                                            <Copy className="h-3 w-3" />
+                                            <Copy className="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <p className="text-[13px] text-ink-3">
+                                        {profileSettings.public_profile_enabled
+                                            ? "Pick a username and save to publish your page."
+                                            : "Your page is hidden. Turn it on and save to share it."}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    icon={Sparkles}
+                                    onClick={handleDeduceFromCV}
+                                    loading={isDeducing}
+                                    disabled={cvs.length === 0}
+                                    title="Fill these fields from your default resume"
+                                >
+                                    Fill from CV
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="primary"
+                                    onClick={saveProfileSettings}
+                                    loading={isSavingProfile}
+                                    disabled={usernameAvailable === false}
+                                >
+                                    Save changes
+                                </Button>
+                            </div>
+                        </div>
+                    </Card>
+                </div>
+
+                {/* Right */}
+                <div className="min-w-0 space-y-6">
+                    {/* Gmail sync */}
+                    <Card className="space-y-3.5 p-5">
+                        <CardHead
+                            title="Gmail sync"
+                            subtitle="Spots interview invites and replies"
+                            action={
+                                !GMAIL_SYNC_READY ? (
+                                    <Chip tone="amber">Coming soon</Chip>
+                                ) : gmailConnected && !gmailExpired ? (
+                                    <Chip tone="green" dot>
+                                        Connected
+                                    </Chip>
+                                ) : gmailExpired ? (
+                                    <Chip tone="amber" dot>
+                                        Expired
+                                    </Chip>
+                                ) : null
+                            }
+                        />
+                        {!GMAIL_SYNC_READY ? (
+                            <>
+                                <p className="text-[13px] leading-5 text-ink-3">
+                                    We&apos;re polishing inbox scanning so it picks up interview invites and status
+                                    updates reliably. You&apos;ll be able to connect Gmail here soon.
+                                </p>
+                                <Button className="w-full" disabled aria-disabled="true" title="Coming soon">
+                                    <GoogleIcon />
+                                    Connect Gmail
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                {gmailConnected && (
+                                    <div className="flex items-center gap-3 rounded-[10px] bg-soft px-3.5 py-3">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="truncate text-sm font-medium text-ink">{user?.google_account?.email}</div>
+                                            <div className="mt-px text-xs text-ink-3">
+                                                {gmailExpired
+                                                    ? "Session expired. Reconnect to resume scanning."
+                                                    : `Last synced ${formatDay(user?.google_account?.last_synced_at) || "never"}`}
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            aria-label="Disconnect Google"
+                                            onClick={() => setConfirmDisconnect(true)}
+                                            disabled={isConnectingGmail}
+                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-4 hover:bg-danger-bg hover:text-danger disabled:opacity-50"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
                                         </button>
                                     </div>
                                 )}
+                                {!gmailConnected || gmailExpired ? (
+                                    <Button className="w-full" onClick={handleConnectGmail} loading={isConnectingGmail}>
+                                        {!isConnectingGmail && <GoogleIcon />}
+                                        Sign in with Google
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        variant="primary"
+                                        className="w-full"
+                                        icon={Zap}
+                                        onClick={handleSyncGmail}
+                                        loading={isConnectingGmail}
+                                    >
+                                        Sync inbox now
+                                    </Button>
+                                )}
+                            </>
+                        )}
+                        <p className="text-xs leading-4 text-ink-4">Secure OAuth 2.0 · read-only access</p>
+                    </Card>
 
-                                <button
-                                    onClick={saveProfileSettings}
-                                    disabled={isSavingProfile}
-                                    className="w-full h-10 rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700 transition-all flex items-center justify-center gap-2 disabled:opacity-40"
+                    {/* Social bios */}
+                    <Card className="space-y-3.5 p-5">
+                        <CardHead title="Social bios" subtitle="AI bios for each platform, from your CV" />
+                        <div className="grid grid-cols-3 gap-2">
+                            {PLATFORMS.filter((p) => p.key !== "upwork").map((p) => (
+                                <Button
+                                    key={p.key}
+                                    size="sm"
+                                    className="h-[34px] w-full rounded-[10px]"
+                                    onClick={() => openBios(p.key)}
+                                    disabled={cvs.length === 0 || isGeneratingBios}
                                 >
-                                    {isSavingProfile && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                                    Save Profile
-                                </button>
-                            </div>
+                                    {p.label}
+                                </Button>
+                            ))}
                         </div>
+                        <p className="text-xs leading-4 text-ink-4">
+                            {cvs.length === 0
+                                ? "Upload a resume first."
+                                : isGeneratingBios
+                                  ? "Writing your bios…"
+                                  : biosData
+                                    ? "Ready, including an Upwork overview."
+                                    : "Includes an Upwork overview too."}
+                        </p>
+                    </Card>
 
-                        {/* Tips */}
-                        <div className="rounded-2xl border border-zinc-100 bg-zinc-50 overflow-hidden">
-                            <div className="px-6 py-4 border-b border-zinc-100">
-                                <span className="text-xs font-black text-zinc-400">Tips</span>
+                    {/* Chrome extension */}
+                    <Card className="flex items-center gap-3 p-5">
+                        <span
+                            className={cn(
+                                "flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]",
+                                extensionAdded ? "bg-ok-bg text-ok" : "bg-brand-50 text-brand"
+                            )}
+                        >
+                            {extensionAdded ? <Check className="h-[18px] w-[18px]" /> : <Puzzle className="h-[18px] w-[18px]" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                            <div className="text-sm font-semibold leading-5 text-ink">Chrome extension</div>
+                            <div className="mt-px text-[13px] leading-[18px] text-ink-3">
+                                {extensionAdded ? "Added · saves jobs from 50+ boards" : "Save jobs in one click"}
                             </div>
-                            <ul className="p-5 space-y-3">
-                                {[
-                                    "Keep one resume active for best AI results.",
-                                    "Refresh your bios whenever you update your resume.",
-                                    "Upload targeted versions for specific industries."
-                                ].map((note, idx) => (
-                                    <li key={idx} className="flex items-start gap-3">
-                                        <CheckCircle2 className="h-4 w-4 shrink-0 text-blue-500 mt-0.5" />
-                                        <p className="text-xs text-zinc-500 leading-relaxed">{note}</p>
-                                    </li>
-                                ))}
-                            </ul>
                         </div>
-                    </div>
+                        <a
+                            href={CHROME_STORE_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={markExtension}
+                            className={cn(
+                                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors",
+                                extensionAdded
+                                    ? "text-ink-3 hover:bg-soft hover:text-ink"
+                                    : "border border-line-strong bg-white text-ink hover:bg-soft"
+                            )}
+                        >
+                            {extensionAdded ? "Open" : "Add"}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                    </Card>
                 </div>
             </div>
 
-            {/* Bios Modal */}
-            <AnimatePresence>
-                {isBiosModalOpen && biosData && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-8">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setIsBiosModalOpen(false)}
-                            className="absolute inset-0 bg-zinc-950/20 backdrop-blur-md"
-                        />
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                            className="relative w-full max-w-7xl rounded-[3rem] bg-white overflow-hidden flex flex-col max-h-[90vh] border border-zinc-100"
-                        >
-                            <div className="flex items-center justify-between border-b border-zinc-100 p-8 sm:px-12 py-10 bg-white sticky top-0 z-10">
-                                <div className="flex items-center gap-6">
-                                    <div className="h-14 w-14 flex items-center justify-center rounded-2xl bg-blue-600 text-white">
-                                        <Sparkles className="h-7 w-7 text-white" />
-                                    </div>
-                                    <div>
-                                        <h2 className="text-3xl font-black text-zinc-900 tracking-tighter">Social intelligence</h2>
-                                        <p className="text-[11px] font-black text-zinc-400 mt-2">Generated profile assets</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-4">
-                                    <button
-                                        onClick={handleGenerateBios}
-                                        disabled={isGeneratingBios}
-                                        className="hidden sm:flex h-12 px-6 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-600 transition-all hover:bg-blue-100 hover:text-blue-900 items-center gap-2"
-                                    >
-                                        {isGeneratingBios ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
-                                        Regenerate
-                                    </button>
-                                    <button
-                                        onClick={() => setIsBiosModalOpen(false)}
-                                        className="h-12 w-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-400 hover:bg-blue-100 hover:text-blue-900 transition-all"
-                                    >
-                                        <X className="h-6 w-6" />
-                                    </button>
-                                </div>
-                            </div>
+            <BiosModal
+                data={biosData}
+                platform={biosPlatform}
+                onPlatform={setBiosPlatform}
+                onClose={() => setBiosPlatform(null)}
+                onRegenerate={() => handleGenerateBios()}
+                regenerating={isGeneratingBios}
+                source={activeCv?.filename}
+            />
 
-                            <div className="p-8 sm:p-12 overflow-y-auto bg-zinc-50/20">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl mx-auto">
-                                    {['linkedin', 'upwork', 'twitter', 'github'].map((platformKey) => {
-                                        const data = biosData[platformKey];
-                                        if (!data) return null;
-
-                                        const platMeta: Record<string, any> = {
-                                            'linkedin': { icon: Linkedin, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100', label: 'LinkedIn', desc: 'Professional Headline & About' },
-                                            'twitter': { icon: Twitter, color: 'text-zinc-900', bg: 'bg-zinc-100', border: 'border-zinc-200', label: 'X / Twitter', desc: 'Short & Punchy Bio' },
-                                            'github': { icon: Github, color: 'text-zinc-900', bg: 'bg-zinc-100', border: 'border-zinc-200', label: 'GitHub', desc: 'Developer Profile Bio' },
-                                            'upwork': { icon: Briefcase, color: 'text-emerald-500', bg: 'bg-emerald-50', border: 'border-emerald-100', label: 'Upwork', desc: 'Freelancer Overview' },
-                                        };
-                                        const meta = platMeta[platformKey] || { icon: Zap, color: 'text-blue-600', bg: 'bg-blue-50', label: platformKey, desc: 'Profile Details' };
-                                        const IconInfo = meta.icon;
-
-                                        return (
-                                            <motion.div
-                                                key={platformKey}
-                                                whileHover={{ y: -4 }}
-                                                className="bg-white border border-zinc-100 rounded-[2.5rem] overflow-hidden transition-all"
-                                            >
-                                                <div className="p-8 border-b border-zinc-50 flex items-center justify-between bg-white">
-                                                    <div className="flex items-center gap-4">
-                                                        <div className={cn("h-12 w-12 rounded-xl flex items-center justify-center", meta.bg, meta.color)}>
-                                                            <IconInfo className="h-6 w-6" />
-                                                        </div>
-                                                        <div>
-                                                            <h4 className="text-base font-black tracking-tight text-zinc-900">{meta.label}</h4>
-                                                            <p className="text-[11px] font-black text-zinc-400 mt-1">{meta.desc}</p>
-                                                        </div>
-                                                    </div>
-                                                    <button
-                                                        onClick={() => {
-                                                            const text = typeof data === 'string' ? data : Object.entries(data).map(([k, v]) => `${k}:\n${v}`).join('\n\n');
-                                                            navigator.clipboard.writeText(text);
-                                                            toast.success(`${meta.label} bio copied!`);
-                                                        }}
-                                                        className="h-10 px-4 rounded-xl bg-blue-600 text-white text-[11px] font-bold transition-all hover:bg-blue-700 flex items-center gap-2"
-                                                    >
-                                                        <Copy className="h-3.5 w-3.5" />
-                                                        Copy all
-                                                    </button>
-                                                </div>
-
-                                                <div className="p-8 space-y-6">
-                                                    {typeof data === 'string' ? (
-                                                        <div className="p-6 rounded-2xl bg-zinc-50/50 border border-zinc-100 relative group">
-                                                            <p className="text-sm font-medium text-zinc-700 leading-relaxed italic">"{data}"</p>
-                                                        </div>
-                                                    ) : (
-                                                        <div className="space-y-6">
-                                                            {Object.entries(data).map(([key, val]: [string, any]) => (
-                                                                <div key={key} className="space-y-3">
-                                                                    <div className="flex items-center justify-between px-1">
-                                                                        <span className="text-[11px] font-black text-zinc-400">{key}</span>
-                                                                        <button
-                                                                            onClick={() => {
-                                                                                navigator.clipboard.writeText(val);
-                                                                                toast.success(`${key} copied!`);
-                                                                            }}
-                                                                            className="text-[11px] font-black text-blue-500 hover:text-blue-700 transition-colors"
-                                                                        >
-                                                                            Copy
-                                                                        </button>
-                                                                    </div>
-                                                                    <div className="p-6 rounded-2xl bg-zinc-50 border border-zinc-100">
-                                                                        <p className="text-xs font-bold text-zinc-600 leading-relaxed whitespace-pre-wrap">{val}</p>
-                                                                    </div>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </motion.div>
-                                        );
-                                    })}
-                                </div>
-
-                                <div className="mt-16 text-center pb-8">
-                                    <p className="text-sm font-medium text-zinc-400 mb-6">Want to try a different tone? Update your resume or click regenerate.</p>
-                                    <button
-                                        onClick={handleGenerateBios}
-                                        disabled={isGeneratingBios}
-                                        className="h-14 px-10 rounded-2xl bg-blue-600 text-sm font-bold text-white transition-all hover:bg-blue-700 flex items-center gap-3 mx-auto"
-                                    >
-                                        {isGeneratingBios ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5 text-white" />}
-                                        Regenerate All Profiles
-                                    </button>
-                                </div>
-                            </div>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
-
-            {/* Preview Modal */}
-            <AnimatePresence>
-                {previewCv && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-8">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setPreviewCv(null)}
-                            className="absolute inset-0 bg-zinc-950/20 backdrop-blur-md"
-                        />
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                            className="relative w-full max-w-7xl rounded-[3rem] bg-white overflow-hidden flex flex-col max-h-[90vh] border border-zinc-100"
-                        >
-                            <div className="flex items-center justify-between border-b border-zinc-100 p-8 sm:px-12 py-10 bg-white sticky top-0 z-10">
-                                <div className="flex items-center gap-6">
-                                    <div className="h-14 w-14 flex items-center justify-center rounded-2xl bg-blue-600 text-white">
-                                        <Search className="h-7 w-7 text-white" />
-                                    </div>
-                                    <div>
-                                        <h2 className="text-3xl font-black text-zinc-900 tracking-tighter">Profile deep dive</h2>
-                                        <p className="text-[11px] font-black text-zinc-400 mt-1">{previewCv.filename}</p>
-                                    </div>
-                                </div>
-                                <button
-                                    onClick={() => setPreviewCv(null)}
-                                    className="h-12 w-12 rounded-xl bg-blue-50 flex items-center justify-center text-blue-400 hover:bg-blue-100 hover:text-blue-900 transition-all"
-                                >
-                                    <X className="h-6 w-6" />
-                                </button>
-                            </div>
-
-                            <div className="p-8 sm:p-12 overflow-y-auto bg-zinc-50/20">
-                                <div className="max-w-6xl mx-auto">
-                                    <div className="bg-white p-10 sm:p-16 rounded-[2.5rem] border border-zinc-100 mb-12">
-                                        <div className="mb-10 flex items-center justify-between border-b border-zinc-100 pb-8">
-                                            <div className="flex items-center gap-3">
-                                                <div className="h-2 w-2 rounded-full bg-emerald-500" />
-                                                <span className="text-[11px] font-black text-zinc-400">Analysis complete</span>
-                                            </div>
-                                        </div>
-                                        <DynamicCVRenderer data={previewCv.parsed_data} />
-                                    </div>
-                                </div>
-                            </div>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
-
-            {/* Delete Confirmation Modal */}
-            <AnimatePresence>
-                {cvToDelete && (
-                    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setCvToDelete(null)}
-                            className="absolute inset-0 bg-zinc-950/20 backdrop-blur-md"
-                        />
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                            className="relative w-full max-w-md rounded-[2.5rem] bg-white p-10 border border-zinc-100 shadow-2xl"
-                        >
-                            <div className="flex flex-col items-center text-center">
-                                <div className="h-20 w-20 rounded-3xl bg-red-50 flex items-center justify-center mb-8">
-                                    <Trash2 className="h-10 w-10 text-red-500" />
-                                </div>
-                                <h3 className="text-2xl font-extrabold text-zinc-900 tracking-tight mb-3">Delete Resume?</h3>
-                                <p className="text-sm font-medium text-zinc-500 leading-relaxed mb-10">
-                                    Are you sure you want to delete <span className="font-bold text-zinc-900">"{cvToDelete.profile_name || cvToDelete.filename}"</span>? This action cannot be undone.
-                                </p>
-                                <div className="flex flex-col w-full gap-4">
-                                    <button
-                                        onClick={confirmDelete}
-                                        className="h-14 w-full rounded-2xl bg-red-500 text-sm font-bold text-white transition-all hover:bg-red-600 hover:-translate-y-0.5 active:translate-y-0 shadow-lg shadow-red-200"
-                                    >
-                                        Yes, Delete Permanent
-                                    </button>
-                                    <button
-                                        onClick={() => setCvToDelete(null)}
-                                        className="h-14 w-full rounded-2xl bg-zinc-50 text-sm font-bold text-zinc-600 transition-all hover:bg-zinc-100"
-                                    >
-                                        No, Keep It
-                                    </button>
-                                </div>
-                            </div>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
+            <CVPreviewModal cv={previewCv} onClose={() => setPreviewCv(null)} />
 
             <ConfirmModal
-                isOpen={!!confirmModal}
-                onClose={() => setConfirmModal(null)}
-                onConfirm={() => confirmModal?.onConfirm()}
-                title={confirmModal?.title ?? ""}
-                description={confirmModal?.description ?? ""}
-                confirmLabel={confirmModal?.confirmLabel}
+                isOpen={!!cvToDelete}
+                onClose={() => setCvToDelete(null)}
+                onConfirm={confirmDelete}
+                title="Delete this resume?"
+                description={`"${cvToDelete?.filename || cvToDelete?.profile_name || "This resume"}" will be removed from every AI tool. This can't be undone.`}
+                confirmLabel="Delete"
+            />
+
+            <ConfirmModal
+                isOpen={confirmDisconnect}
+                onClose={() => setConfirmDisconnect(false)}
+                onConfirm={handleDisconnectGmail}
+                title="Disconnect Google?"
+                description="Email syncing will stop until you reconnect."
+                confirmLabel="Disconnect"
                 isLoading={isConnectingGmail}
             />
         </div>
+    );
+}
+
+/* ---------- bios modal ---------- */
+
+function BiosModal({
+    data,
+    platform,
+    onPlatform,
+    onClose,
+    onRegenerate,
+    regenerating,
+    source,
+}: {
+    data: any;
+    platform: Platform | null;
+    onPlatform: (p: Platform) => void;
+    onClose: () => void;
+    onRegenerate: () => void;
+    regenerating: boolean;
+    source?: string;
+}) {
+    const open = Boolean(data && platform);
+
+    useEffect(() => {
+        if (!open) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [open, onClose]);
+
+    const available = PLATFORMS.filter((p) => data?.[p.key]);
+    const current = platform && data?.[platform] ? platform : available[0]?.key;
+    const meta = PLATFORMS.find((p) => p.key === current);
+    const value = current ? data?.[current] : null;
+    const parts: [string, string][] =
+        value == null ? [] : typeof value === "string" ? [["bio", value]] : Object.entries(value).map(([k, v]) => [k, String(v ?? "")]);
+    const allText = parts.length === 1 ? parts[0][1] : parts.map(([k, v]) => `${humanise(k)}\n${v}`).join("\n\n");
+
+    return (
+        <AnimatePresence>
+            {open && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={onClose}
+                        className="absolute inset-0 bg-night/40 backdrop-blur-sm"
+                    />
+                    <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="bios-title"
+                        initial={{ opacity: 0, scale: 0.97, y: 12 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.97, y: 12 }}
+                        transition={{ duration: 0.18 }}
+                        className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_64px_-24px_rgba(29,29,39,0.35)]"
+                    >
+                        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+                            <div className="min-w-0">
+                                <h2 id="bios-title" className="text-base font-semibold leading-[22px] text-ink">
+                                    Social bios
+                                </h2>
+                                <p className="mt-0.5 truncate text-[13px] leading-[18px] text-ink-3">
+                                    {source ? `Written from ${source}` : "Written from your default resume"}
+                                </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                                <Button size="sm" icon={RefreshCw} onClick={onRegenerate} loading={regenerating}>
+                                    Regenerate
+                                </Button>
+                                <button
+                                    type="button"
+                                    aria-label="Close"
+                                    onClick={onClose}
+                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-3 hover:bg-soft hover:text-ink"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="space-y-4 overflow-y-auto p-5">
+                            {available.length > 1 && current && (
+                                <Segmented
+                                    full
+                                    options={available.map((p) => ({ value: p.key, label: p.label }))}
+                                    value={current}
+                                    onChange={onPlatform}
+                                />
+                            )}
+
+                            {parts.length === 0 ? (
+                                <p className="text-sm text-ink-3">No bio came back for this platform. Try regenerating.</p>
+                            ) : (
+                                parts.map(([key, text]) => (
+                                    <div key={key} className="space-y-2">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-4">
+                                                {parts.length === 1 ? `${meta?.label ?? ""} bio` : humanise(key)}
+                                            </span>
+                                            <span className="font-mono text-[11px] text-ink-4">{text.length} chars</span>
+                                        </div>
+                                        <div className="group relative rounded-xl bg-soft p-4">
+                                            <p className="whitespace-pre-wrap pr-8 text-sm leading-[22px] text-ink-2">{text}</p>
+                                            <button
+                                                type="button"
+                                                aria-label={`Copy ${humanise(key)}`}
+                                                onClick={() => copy(text, `${meta?.label ?? ""} ${parts.length === 1 ? "bio" : humanise(key).toLowerCase()} copied`)}
+                                                className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-md text-ink-4 hover:bg-white hover:text-ink"
+                                            >
+                                                <Copy className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+
+                        {parts.length > 1 && (
+                            <div className="flex justify-end border-t border-line px-5 py-3.5">
+                                <Button size="sm" variant="primary" icon={Copy} onClick={() => copy(allText, `${meta?.label ?? ""} bio copied`)}>
+                                    Copy all
+                                </Button>
+                            </div>
+                        )}
+                    </motion.div>
+                </div>
+            )}
+        </AnimatePresence>
     );
 }

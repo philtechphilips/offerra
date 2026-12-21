@@ -2,26 +2,32 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
+import type { ComponentType } from "react";
 import {
-    LayoutDashboard,
+    LayoutGrid,
     Users,
     BarChart3,
     Settings,
     LogOut,
     ShieldCheck,
     X,
-    Briefcase,
-    CreditCard
+    CreditCard,
+    ArrowLeft,
 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { useAuthStore } from "@/app/store/authStore";
+import { Logo } from "@/components/dashboard/Sidebar";
+import { initials } from "@/components/dashboard/ui";
 
-const adminNavigation = [
-    { name: 'Overview', href: '/admin', icon: LayoutDashboard },
-    { name: 'User Management', href: '/admin/users', icon: Users },
-    { name: 'Job Analytics', href: '/admin/jobs', icon: BarChart3 },
-    { name: 'Billing Management', href: '/admin/billing', icon: CreditCard },
-    { name: 'System Logic', href: '/admin/settings', icon: Settings },
+type NavItem = { name: string; href: string; icon: ComponentType<{ className?: string }> };
+
+const adminNavigation: NavItem[] = [
+    { name: "Overview", href: "/admin", icon: LayoutGrid },
+    { name: "Users", href: "/admin/users", icon: Users },
+    { name: "Job analytics", href: "/admin/jobs", icon: BarChart3 },
+    { name: "Plans", href: "/admin/billing", icon: CreditCard },
+    { name: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 interface AdminSidebarProps {
@@ -33,105 +39,120 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     const pathname = usePathname();
     const { clearAuth, user } = useAuthStore();
 
+    // Close the mobile drawer on navigation.
+    useEffect(() => {
+        onClose?.();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pathname]);
+
+    // Escape closes the mobile drawer.
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose?.();
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [isOpen, onClose]);
+
     const logout = () => {
         clearAuth();
         window.location.href = "/login";
     };
 
-    const sidebarContent = (
-        <div className="flex h-full w-72 flex-col border-r border-zinc-100 bg-white relative overflow-hidden">
-            {/* Admin Theme Accent */}
-            <div className="absolute -top-20 -left-20 w-64 h-64 bg-indigo-50/30 rounded-full blur-3xl -z-10" />
+    const isActive = (href: string) => (href === "/admin" ? pathname === href : pathname?.startsWith(href));
 
-            <div className="flex h-20 items-center justify-between px-8">
-                <Link href="/" className="flex items-center gap-3 group">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden shrink-0 bg-indigo-50 group-hover:scale-110 transition-transform">
-                        <img src="/logo.png" alt="Offerra Logo" className="h-full w-full object-contain p-1.5" />
-                    </div>
-                    <span className="text-xl font-black tracking-tighter text-zinc-900 uppercase tracking-[-0.05em]">Offerra<span className="text-indigo-600">.</span></span>
-                </Link>
+    const sidebarContent = (
+        <aside className="flex h-full w-[248px] flex-col overflow-y-auto border-r border-line bg-white px-4 pb-4 pt-6">
+            <div className="flex items-center justify-between pb-5 pl-2">
+                <Logo href="/" />
                 {onClose && (
                     <button
                         onClick={onClose}
-                        className="lg:hidden h-10 w-10 rounded-xl flex items-center justify-center text-zinc-400 hover:text-indigo-600 hover:bg-zinc-50 border border-transparent hover:border-zinc-100 transition-all"
+                        aria-label="Close menu"
+                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 hover:bg-soft lg:hidden"
                     >
-                        <X className="h-5 w-5" />
+                        <X className="h-[18px] w-[18px]" />
                     </button>
                 )}
             </div>
 
-            <div className="flex flex-1 flex-col gap-y-10 px-6 py-8 overflow-y-auto">
-                <div>
-                    <span className="px-3 text-[10px] font-black uppercase tracking-[0.3em] text-zinc-300">Control Panel</span>
-                    <nav className="mt-6 space-y-1.5">
-                        {adminNavigation.map((item) => (
-                            <Link
-                                key={item.name}
-                                href={item.href}
+            <div className="flex items-center gap-2.5 rounded-xl border border-line py-2.5 pl-2.5 pr-3">
+                <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-night text-xs font-semibold text-white">
+                    {user?.name ? initials(user.name) : "AD"}
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-5 text-ink">{user?.name || "Administrator"}</span>
+                    <span className="flex items-center gap-1 text-xs leading-4 text-ink-3">
+                        <ShieldCheck className="h-3 w-3 shrink-0 text-brand" />
+                        Admin
+                    </span>
+                </span>
+            </div>
+
+            <nav aria-label="Admin" className="mt-4 flex flex-col gap-0.5">
+                <div className="px-2.5 pb-1.5 pt-3.5 text-xs font-medium leading-4 text-ink-4">Admin portal</div>
+                {adminNavigation.map((item) => {
+                    const active = isActive(item.href);
+                    return (
+                        <Link
+                            key={item.href}
+                            href={item.href}
+                            aria-current={active ? "page" : undefined}
+                            className={cn(
+                                "group flex h-[42px] items-center gap-3 rounded-[10px] py-[7px] pl-[7px] pr-2.5 text-sm font-medium leading-5 outline-none transition-colors focus-visible:ring-4 focus-visible:ring-brand/15",
+                                active ? "bg-brand-50 text-ink" : "text-ink-2 hover:bg-soft hover:text-ink"
+                            )}
+                        >
+                            <span
                                 className={cn(
-                                    "group flex items-center gap-3.5 rounded-2xl px-4 py-3 text-[11px] font-black uppercase tracking-widest transition-all relative overflow-hidden",
-                                    pathname === item.href
-                                        ? "bg-indigo-600 text-white shadow-xl shadow-indigo-100"
-                                        : "text-zinc-400 hover:bg-zinc-50 hover:text-indigo-600"
+                                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                                    active ? "bg-brand text-white" : "text-ink-3 group-hover:text-ink-2"
                                 )}
                             >
-                                <item.icon className={cn(
-                                    "h-4 w-4 shrink-0 transition-colors",
-                                    pathname === item.href ? "text-white/70" : "text-zinc-300 group-hover:text-indigo-600"
-                                )} />
-                                {item.name}
-                            </Link>
-                        ))}
-                    </nav>
-                </div>
-            </div>
+                                <item.icon className="h-[17px] w-[17px]" />
+                            </span>
+                            <span className="flex-1 truncate">{item.name}</span>
+                        </Link>
+                    );
+                })}
+            </nav>
 
-            <div className="mt-auto border-t border-zinc-100 p-6 space-y-6">
-                <div className="flex items-center gap-4 px-2">
-                    <div className="h-11 w-11 rounded-2xl bg-indigo-600 flex items-center justify-center font-black text-white text-[11px] uppercase shrink-0 border-2 border-white">
-                        {user?.name ? user.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : "AD"}
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                        <span className="text-[12px] font-black tracking-tight text-zinc-900 truncate">{user?.name || "Administrator"}</span>
-                        <span className="text-[10px] font-black text-indigo-600 uppercase tracking-[0.15em] leading-none mt-1 group-hover/plan:text-indigo-700 transition-colors">System Admin</span>
-                    </div>
-                </div>
+            <div className="min-h-6 flex-1" />
 
-                <div className="space-y-1">
-                    <Link
-                        href="/dashboard"
-                        className="flex items-center gap-3.5 rounded-xl px-3 py-2.5 text-[11px] font-black uppercase tracking-widest text-zinc-400 hover:bg-zinc-50 hover:text-blue-600 transition-all"
-                    >
-                        <LayoutDashboard className="h-4 w-4" />
-                        User Portal
-                    </Link>
-                    <button
-                        onClick={logout}
-                        className="flex w-full items-center gap-3.5 rounded-xl px-3 py-2.5 text-[11px] font-black uppercase tracking-widest text-zinc-400 hover:bg-red-50 hover:text-red-500 transition-all"
-                    >
-                        <LogOut className="h-4 w-4" />
-                        Sign Out
-                    </button>
-                </div>
+            <div className="flex flex-col border-t border-line pt-3">
+                <Link
+                    href="/dashboard"
+                    className="flex items-center gap-3 rounded-[10px] py-1.5 pl-[7px] pr-2.5 text-sm font-medium leading-5 text-ink-2 outline-none transition-colors hover:text-ink focus-visible:ring-4 focus-visible:ring-brand/15"
+                >
+                    <span className="flex h-7 w-7 items-center justify-center text-ink-3">
+                        <ArrowLeft className="h-[17px] w-[17px]" />
+                    </span>
+                    User dashboard
+                </Link>
+                <button
+                    onClick={logout}
+                    className="flex items-center gap-3 rounded-[10px] py-1 pl-[7px] pr-2.5 text-left text-sm font-medium leading-5 text-ink-2 outline-none transition-colors hover:text-danger focus-visible:ring-4 focus-visible:ring-brand/15"
+                >
+                    <span className="flex h-7 w-7 items-center justify-center text-ink-3">
+                        <LogOut className="h-[17px] w-[17px]" />
+                    </span>
+                    Sign out
+                </button>
             </div>
-        </div>
+        </aside>
     );
 
     return (
         <>
-            {/* Mobile Sidebar */}
-            {isOpen && (
-                <div
-                    className="fixed inset-0 z-40 bg-zinc-900/10 backdrop-blur-sm lg:hidden"
-                    onClick={onClose}
-                />
-            )}
-            <div className={cn(
-                "fixed inset-y-0 left-0 z-50 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0",
-                isOpen ? "translate-x-0" : "-translate-x-full"
-            )}>
+            {isOpen && <div className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-sm lg:hidden" onClick={onClose} />}
+            <div
+                className={cn(
+                    "fixed inset-y-0 left-0 z-50 transition-transform duration-300 ease-in-out lg:hidden",
+                    isOpen ? "translate-x-0" : "-translate-x-full"
+                )}
+            >
                 {sidebarContent}
             </div>
+            <div className="hidden h-full shrink-0 lg:block">{sidebarContent}</div>
         </>
     );
 }

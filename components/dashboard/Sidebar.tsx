@@ -2,43 +2,61 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuthStore } from "@/app/store/authStore";
-import { useJobStore } from "@/app/store/jobStore";
 import { useEffect } from "react";
+import type { ComponentType } from "react";
 import {
-    LayoutDashboard,
+    LayoutGrid,
     Briefcase,
-    Clock,
-    LineChart,
-    Target,
+    CalendarDays,
+    UserRound,
+    Sparkles,
+    FileText,
+    MessageSquare,
+    Mic,
+    PenLine,
+    CreditCard,
     Settings,
     LogOut,
-    Command,
-    Zap,
-    Sparkles,
+    ChevronsUpDown,
+    ShieldCheck,
     X,
-    FileText,
-    PenTool,
-    CreditCard,
-    ShieldCheck
+    ArrowUpRight,
 } from "lucide-react";
+import { useAuthStore } from "@/app/store/authStore";
+import { useJobStore } from "@/app/store/jobStore";
 import { cn } from "@/app/lib/utils";
+import { CHROME_STORE_URL } from "@/app/lib/constants";
+import { initials } from "@/components/dashboard/ui";
 
-const navigation = [
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Applications', href: '/dashboard/applications', icon: Briefcase },
-    { name: 'Interviews', href: '/dashboard/interviews', icon: Clock },
+type NavItem = { name: string; href: string; icon: ComponentType<{ className?: string }>; count?: "total" | "interview" };
+
+const yourJobs: NavItem[] = [
+    { name: "Dashboard", href: "/dashboard", icon: LayoutGrid },
+    { name: "Applications", href: "/dashboard/applications", icon: Briefcase, count: "total" },
+    { name: "Interviews", href: "/dashboard/interviews", icon: CalendarDays, count: "interview" },
 ];
 
-const strategy = [
-    { name: 'Profile', href: '/dashboard/profile', icon: FileText },
-    { name: 'Optimize CV', href: '/dashboard/optimizer', icon: Sparkles },
-    { name: 'Cover Letter', href: '/dashboard/cover-letter', icon: Command },
-    { name: 'Proposals', href: '/dashboard/proposals', icon: FileText },
-    { name: 'Practice', href: '/dashboard/prep', icon: Zap },
-    { name: 'DocSign', href: '/dashboard/docsign', icon: PenTool },
-    { name: 'Billing', href: '/dashboard/billing', icon: CreditCard },
+const tools: NavItem[] = [
+    { name: "Profile", href: "/dashboard/profile", icon: UserRound },
+    { name: "Optimize CV", href: "/dashboard/optimizer", icon: Sparkles },
+    { name: "Cover letter", href: "/dashboard/cover-letter", icon: FileText },
+    { name: "Proposals", href: "/dashboard/proposals", icon: MessageSquare },
+    { name: "Practice", href: "/dashboard/prep", icon: Mic },
+    { name: "DocSign", href: "/dashboard/docsign", icon: PenLine },
 ];
+
+export function Logo({ href = "/", className }: { href?: string; className?: string }) {
+    return (
+        <Link href={href} className={cn("flex items-center gap-[9px]", className)}>
+            <span className="flex h-[31px] w-[31px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#F0F4FF]">
+                <img src="/logo.png" alt="" className="h-full w-full object-contain" />
+            </span>
+            <span className="wordmark text-xl leading-[25px]">
+                Offerra<span className="text-[#1C4ED8]">.</span>
+            </span>
+        </Link>
+    );
+}
 
 interface SidebarProps {
     isOpen?: boolean;
@@ -54,9 +72,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         fetchStats();
     }, [fetchStats]);
 
-    // Close mobile sidebar on navigation
+    // Close the mobile drawer on navigation.
     useEffect(() => {
-        if (onClose) onClose();
+        onClose?.();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pathname]);
 
     const logout = () => {
@@ -64,175 +83,136 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         window.location.href = "/login";
     };
 
-    const sidebarContent = (
-        <div className="flex h-full w-72 flex-col border-r border-zinc-100 bg-white relative overflow-hidden">
-            {/* Soft Sidebar Accent */}
-            <div className="absolute -top-20 -left-20 w-64 h-64 bg-blue-50/30 rounded-full blur-3xl -z-10" />
+    const counts = { total: stats?.total ?? 0, interview: stats?.by_status?.interview ?? 0 };
+    const subtitle = [user?.professional_headline, user?.plan?.name || "Free beta"].filter(Boolean).join(" · ");
 
-            <div className="flex h-20 items-center justify-between px-8">
-                <Link href="/" className="flex items-center gap-3 group">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl overflow-hidden shrink-0 bg-blue-50 group-hover:scale-110 transition-transform">
-                        <img src="/logo.png" alt="Offerra Logo" className="h-full w-full object-contain p-1.5" />
-                    </div>
-                    <span className="text-xl font-black tracking-tighter text-brand-blue-black tracking-[-0.05em]">Offerra<span className="text-brand-blue">.</span></span>
-                </Link>
+    const isActive = (href: string) => (href === "/dashboard" ? pathname === href : pathname?.startsWith(href));
+
+    const renderItem = (item: NavItem) => {
+        const active = isActive(item.href);
+        const count = item.count ? counts[item.count] : 0;
+        return (
+            <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                    "group flex h-[42px] items-center gap-3 rounded-[10px] py-[7px] pl-[7px] pr-2.5 text-sm font-medium leading-5 transition-colors",
+                    active ? "bg-brand-50 text-ink" : "text-ink-2 hover:bg-soft hover:text-ink"
+                )}
+            >
+                <span
+                    className={cn(
+                        "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
+                        active ? "bg-brand text-white" : "text-ink-3 group-hover:text-ink-2"
+                    )}
+                >
+                    <item.icon className="h-[17px] w-[17px]" />
+                </span>
+                <span className="flex-1 truncate">{item.name}</span>
+                {count > 0 && (
+                    <span className={cn("font-mono text-xs font-medium", active ? "text-brand" : "text-ink-4")}>{count}</span>
+                )}
+            </Link>
+        );
+    };
+
+    const sidebarContent = (
+        <aside className="flex h-full w-[248px] flex-col overflow-y-auto border-r border-line bg-white px-4 pb-4 pt-6">
+            <div className="flex items-center justify-between pb-5 pl-2">
+                <Logo href="/dashboard" />
                 {onClose && (
                     <button
                         onClick={onClose}
-                        className="lg:hidden h-10 w-10 rounded-xl flex items-center justify-center text-zinc-400 hover:text-blue-600 hover:bg-zinc-50 border border-transparent hover:border-zinc-100 transition-all"
+                        aria-label="Close menu"
+                        className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 hover:bg-soft lg:hidden"
                     >
-                        <X className="h-5 w-5" />
+                        <X className="h-[18px] w-[18px]" />
                     </button>
                 )}
             </div>
 
-            <div className="flex flex-1 flex-col gap-y-7 px-4 py-6 overflow-y-auto">
-                <div>
-                    <span className="px-3 text-[11px] font-semibold text-zinc-400">Your jobs</span>
-                    <nav className="mt-3 space-y-0.5">
-                        {navigation.map((item) => (
-                            <Link
-                                key={item.name}
-                                href={item.href}
-                                className={cn(
-                                    "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all",
-                                    pathname === item.href
-                                        ? "bg-blue-600 text-white"
-                                        : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
-                                )}
-                            >
-                                <item.icon className={cn(
-                                    "h-4 w-4 shrink-0 transition-colors",
-                                    pathname === item.href ? "text-white/80" : "text-zinc-400 group-hover:text-zinc-600"
-                                )} />
-                                {item.name === 'Overview' ? 'Summary' : item.name}
-                                {item.name === 'Applications' && (stats?.total ?? 0) > 0 && (
-                                    <span className={cn(
-                                        "ml-auto h-5 min-w-5 px-1 rounded-full flex items-center justify-center text-[9px] font-black",
-                                        pathname === item.href ? "bg-white/20 text-white" : "bg-blue-50 text-blue-600"
-                                    )}>
-                                        {stats?.total ?? 0}
-                                    </span>
-                                )}
-                            </Link>
-                        ))}
-                    </nav>
-                </div>
+            <Link
+                href="/dashboard/profile"
+                className="flex items-center gap-2.5 rounded-xl border border-line py-2.5 pl-2.5 pr-3 transition-colors hover:border-line-strong"
+            >
+                <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-brand text-xs font-semibold text-white">
+                    {initials(user?.name)}
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-5 text-ink">{user?.name || "Your account"}</span>
+                    <span className="block truncate text-xs leading-4 text-ink-3">{subtitle}</span>
+                </span>
+                <ChevronsUpDown className="h-4 w-4 shrink-0 text-ink-4" />
+            </Link>
 
-                <div>
-                    <span className="px-3 text-[11px] font-semibold text-zinc-400">Tools</span>
-                    <nav className="mt-3 space-y-0.5">
-                        {strategy.map((item) => (
-                            <Link
-                                key={item.name}
-                                href={item.href}
-                                className={cn(
-                                    "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all",
-                                    pathname === item.href
-                                        ? "bg-blue-600 text-white"
-                                        : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
-                                )}
-                            >
-                                <item.icon className={cn(
-                                    "h-4 w-4 shrink-0 transition-colors",
-                                    pathname === item.href ? "text-white/80" : "text-zinc-400 group-hover:text-zinc-600"
-                                )} />
-                                {item.name}
-                            </Link>
-                        ))}
-                    </nav>
+            <nav className="mt-4 flex flex-col gap-0.5">
+                <div className="px-2.5 pb-1.5 pt-3.5 text-xs font-medium leading-4 text-ink-4">Your jobs</div>
+                {yourJobs.map(renderItem)}
+                <div className="px-2.5 pb-1.5 pt-3.5 text-xs font-medium leading-4 text-ink-4">Tools</div>
+                {tools.map(renderItem)}
+                <div className="py-2">
+                    <div className="h-px bg-line" />
                 </div>
+                {renderItem({ name: "Billing", href: "/dashboard/billing", icon: CreditCard })}
+                {user?.role === "admin" && renderItem({ name: "Admin portal", href: "/admin", icon: ShieldCheck })}
+            </nav>
 
-                {user?.role === 'admin' && (
-                    <div>
-                        <span className="px-3 text-[11px] font-semibold text-zinc-400">Management</span>
-                        <nav className="mt-3 space-y-0.5">
-                            <Link
-                                href="/admin"
-                                className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium transition-all bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white"
-                            >
-                                <ShieldCheck className="h-4 w-4 shrink-0" />
-                                Admin Portal
-                            </Link>
-                        </nav>
-                    </div>
-                )}
+            <div className="min-h-6 flex-1" />
+
+            <a
+                href={CHROME_STORE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="group block space-y-2 rounded-xl bg-soft p-3.5 transition-colors hover:bg-brand-50"
+            >
+                <span className="flex items-center gap-2 text-[13px] font-medium leading-[18px] text-ink">
+                    <span className="h-[7px] w-[7px] rounded-full bg-brand" />
+                    Chrome extension
+                    <ArrowUpRight className="ml-auto h-3.5 w-3.5 text-ink-4 group-hover:text-brand" />
+                </span>
+                <span className="block text-xs leading-[17px] text-ink-3">
+                    Saves jobs from LinkedIn, Indeed and 50+ boards as you browse.
+                </span>
+            </a>
+
+            <div className="mt-1 flex flex-col">
+                <Link
+                    href="/dashboard/settings"
+                    className={cn(
+                        "flex items-center gap-3 rounded-[10px] py-1.5 pl-[7px] pr-2.5 text-sm font-medium leading-5 transition-colors",
+                        isActive("/dashboard/settings") ? "text-ink" : "text-ink-2 hover:text-ink"
+                    )}
+                >
+                    <span className="flex h-7 w-7 items-center justify-center text-ink-3">
+                        <Settings className="h-[17px] w-[17px]" />
+                    </span>
+                    Settings
+                </Link>
+                <button
+                    onClick={logout}
+                    className="flex items-center gap-3 rounded-[10px] py-1 pl-[7px] pr-2.5 text-left text-sm font-medium leading-5 text-ink-2 transition-colors hover:text-danger"
+                >
+                    <span className="flex h-7 w-7 items-center justify-center text-ink-3">
+                        <LogOut className="h-[17px] w-[17px]" />
+                    </span>
+                    Sign out
+                </button>
             </div>
-
-            <div className="mt-auto border-t border-zinc-100 p-4">
-                <div className="rounded-3xl bg-zinc-50/50 border border-zinc-100 p-4 space-y-4">
-                    <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-2xl bg-brand-blue flex items-center justify-center font-black text-white text-[10px] shrink-0 shadow-sm">
-                            {user?.name ? user.name.split(' ').map((n: string) => n[0]).join('').substring(0, 2).toUpperCase() : "PU"}
-                        </div>
-                        <div className="flex flex-col min-w-0">
-                            <span className="text-[13px] font-bold tracking-tight text-brand-blue-black truncate">{user?.name || "User account"}</span>
-                            <span className="text-[11px] font-medium text-zinc-400 truncate">{user?.plan?.name || "Starter pack"}</span>
-                        </div>
-                    </div>
-
-                    <Link
-                        href="/dashboard/billing"
-                        className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-white border border-zinc-100 hover:border-blue-200 transition-all group/credit"
-                    >
-                        <div className="flex items-center gap-2">
-                            <div className="h-6 w-6 rounded-lg bg-emerald-50 flex items-center justify-center">
-                                <Zap className="h-3 w-3 text-emerald-600 fill-emerald-600" />
-                            </div>
-                            <span className="text-[11px] font-bold text-zinc-500 group-hover/credit:text-emerald-600 transition-colors">Mode</span>
-                        </div>
-                        <span className="text-[11px] font-black text-emerald-600">
-                            Free Active
-                        </span>
-                    </Link>
-                </div>
-
-                <div className="mt-3 px-1 space-y-0.5">
-                    <Link
-                        href="/dashboard/settings"
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 transition-all"
-                    >
-                        <Settings className="h-4 w-4 text-zinc-400" />
-                        Settings
-                    </Link>
-                    <button
-                        onClick={logout}
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-zinc-500 hover:bg-red-50 hover:text-red-500 transition-all"
-                    >
-                        <LogOut className="h-4 w-4 text-zinc-400" />
-                        Sign out
-                    </button>
-                </div>
-            </div>
-        </div>
+        </aside>
     );
 
-    // Mobile: overlay sidebar
-    if (typeof isOpen !== 'undefined') {
-        return (
-            <>
-                {/* Backdrop */}
-                {isOpen && (
-                    <div
-                        className="fixed inset-0 z-40 bg-brand-blue-black/30 backdrop-blur-sm lg:hidden"
-                        onClick={onClose}
-                    />
-                )}
-                {/* Slide-in drawer */}
-                <div className={cn(
+    return (
+        <>
+            {isOpen && <div className="fixed inset-0 z-40 bg-ink/30 backdrop-blur-sm lg:hidden" onClick={onClose} />}
+            <div
+                className={cn(
                     "fixed inset-y-0 left-0 z-50 transition-transform duration-300 ease-in-out lg:hidden",
                     isOpen ? "translate-x-0" : "-translate-x-full"
-                )}>
-                    {sidebarContent}
-                </div>
-                {/* Desktop: static sidebar */}
-                <div className="hidden lg:block">
-                    {sidebarContent}
-                </div>
-            </>
-        );
-    }
-
-    // Fallback (shouldn't happen with updated layout)
-    return sidebarContent;
+                )}
+            >
+                {sidebarContent}
+            </div>
+            <div className="hidden h-full shrink-0 lg:block">{sidebarContent}</div>
+        </>
+    );
 }

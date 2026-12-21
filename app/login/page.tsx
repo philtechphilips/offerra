@@ -4,17 +4,20 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Mail, Check } from "lucide-react";
+import { Mail } from "lucide-react";
 import api from "@/app/lib/api";
 import { useAuthStore } from "@/app/store/authStore";
 import { toast } from "sonner";
 import {
+    AuthHeading,
     AuthShell,
-    BrandMark,
+    Checkbox,
     Field,
-    PasswordField,
+    FormError,
     GoogleButton,
     OrDivider,
+    PasswordField,
+    SubmitButton,
 } from "@/components/auth/AuthShell";
 
 export default function LoginPage() {
@@ -59,31 +62,17 @@ export default function LoginPage() {
 
     return (
         <AuthShell mode="signin">
-            <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-                className="w-full max-w-sm"
-            >
-                <BrandMark className="mb-10 lg:mb-14" />
-
-                <h1 className="text-[34px] sm:text-4xl font-black tracking-tight text-zinc-900 mb-1">
-                    Sign in
-                </h1>
-                <p className="text-sm text-zinc-400 mb-8">Welcome back. Pick up where you left off.</p>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+                <AuthHeading title="Sign in" subtitle="Welcome back. Pick up where you left off." />
 
                 <form onSubmit={handleLogin} className="space-y-5">
-                    {error && (
-                        <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-red-500 text-xs font-bold">
-                            {error}
-                        </div>
-                    )}
+                    {error && <FormError>{error}</FormError>}
 
                     <Field
-                        label="Email Address"
+                        label="Email"
                         icon={<Mail className="h-4 w-4" />}
                         type="email"
-                        placeholder="johndoe@gmail.com"
+                        placeholder="you@example.com"
                         value={email}
                         onChange={setEmail}
                         autoComplete="email"
@@ -100,55 +89,32 @@ export default function LoginPage() {
                         rightLabel={
                             <Link
                                 href="/forgot-password"
-                                className="text-xs font-bold text-[#1C4ED8] hover:underline underline-offset-4"
+                                className="text-[13px] font-medium leading-[18px] text-brand underline-offset-4 hover:underline"
                             >
                                 Forgot password?
                             </Link>
                         }
                     />
 
-                    <div className="flex items-center justify-between pt-1">
-                        <label className="flex items-center gap-2 cursor-pointer select-none group">
-                            <span
-                                className={`flex h-4 w-4 items-center justify-center rounded-[5px] border transition-colors ${
-                                    rememberMe
-                                        ? "bg-[#1C4ED8] border-[#1C4ED8]"
-                                        : "bg-white border-zinc-300 group-hover:border-zinc-400"
-                                }`}
-                            >
-                                {rememberMe && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
-                            </span>
-                            <input
-                                type="checkbox"
-                                checked={rememberMe}
-                                onChange={(e) => setRememberMe(e.target.checked)}
-                                className="sr-only"
-                            />
-                            <span className="text-xs font-semibold text-zinc-600">Remember me</span>
-                        </label>
-                    </div>
+                    <Checkbox checked={rememberMe} onChange={setRememberMe}>
+                        Remember me
+                    </Checkbox>
 
-                    <button
-                        type="submit"
-                        disabled={isLoading}
-                        className="w-full h-12 bg-[#1C4ED8] text-white rounded-xl font-bold text-sm hover:bg-[#1e40af] transition-all flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60 shadow-sm shadow-[#1C4ED8]/20"
-                    >
-                        {isLoading ? "Signing in..." : "Sign in"}
-                    </button>
+                    <SubmitButton loading={isLoading} loadingLabel="Signing in…">
+                        Sign in
+                    </SubmitButton>
                 </form>
 
                 <OrDivider />
 
                 <GoogleButton onClick={handleGoogle} />
 
-                <div className="mt-6">
-                    <p className="text-sm text-zinc-500">
-                        Don&apos;t have an account?{" "}
-                        <Link href="/signup" className="text-[#1C4ED8] font-bold hover:underline underline-offset-4">
-                            Sign up
-                        </Link>
-                    </p>
-                </div>
+                <p className="mt-8 text-sm leading-5 text-ink-3">
+                    Don&apos;t have an account?{" "}
+                    <Link href="/signup" className="font-medium text-brand underline-offset-4 hover:underline">
+                        Sign up
+                    </Link>
+                </p>
             </motion.div>
         </AuthShell>
     );

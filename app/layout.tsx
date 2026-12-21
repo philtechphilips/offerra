@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import "./globals.css";
+import "./motion.css";
 
 export const viewport: Viewport = {
-  themeColor: "#1C4ED8",
+  themeColor: "#2350F0",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -88,6 +89,7 @@ export const metadata: Metadata = {
 };
 
 import { Toaster } from "sonner";
+import { MotionPreferences, ScrollReveal } from "@/components/ScrollReveal";
 
 export default function RootLayout({
   children,
@@ -95,9 +97,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth" className={`${geistSans.variable} ${outfit.variable} ${geistMono.variable}`}>
       <body
-        className={`${geistSans.variable} ${outfit.variable} ${geistMono.variable} antialiased font-sans`}
+        className="antialiased font-sans"
         suppressHydrationWarning
       >
         <script
@@ -123,8 +125,13 @@ export default function RootLayout({
             })
           }}
         />
+        {/* Without JavaScript nothing would reveal, so show it all. */}
+        <noscript>
+          <style>{`[data-reveal],[data-reveal-group]>*{opacity:1!important;transform:none!important}`}</style>
+        </noscript>
         <Toaster richColors position="top-right" />
-        {children}
+        <ScrollReveal />
+        <MotionPreferences>{children}</MotionPreferences>
       </body>
     </html>
   );

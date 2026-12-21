@@ -2,10 +2,10 @@
 
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { Header } from "@/components/dashboard/Header";
+import { Button } from "@/components/dashboard/ui";
 import { useAuthStore } from "@/app/store/authStore";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import api from "@/app/lib/api";
 
 export default function AdminLayout({
@@ -42,34 +42,32 @@ export default function AdminLayout({
     // Protection: Must be logged in and must be an admin
     if (!isLoggedIn || !token || (user && user.role !== 'admin')) {
         return (
-            <div className="min-h-screen bg-zinc-50 flex items-center justify-center p-6 text-center">
-                <div className="max-w-md w-full bg-white border border-zinc-100 rounded-[3rem] p-12 shadow-2xl shadow-zinc-200">
-                    <div className="h-20 w-20 rounded-3xl bg-red-50 flex items-center justify-center mx-auto mb-8">
-                        <ShieldAlert className="h-10 w-10 text-red-500" />
+            <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
+                <div className="w-full max-w-md rounded-2xl border border-line bg-white p-8 text-center">
+                    <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-danger-bg">
+                        <ShieldAlert className="h-6 w-6 text-danger" />
                     </div>
-                    <h2 className="text-3xl font-black text-zinc-900 tracking-tight mb-4 uppercase">Restricted Area</h2>
-                    <p className="text-zinc-500 mb-10 font-medium">
-                        You do not have the required permissions to access the management panel. Please return to the user area.
+                    <h2 className="mb-2 text-[28px] font-medium leading-[34px] tracking-[-0.025em] text-ink">Admins only</h2>
+                    <p className="mx-auto mb-7 max-w-sm text-sm leading-[22px] text-ink-3">
+                        Your account doesn&apos;t have access to the admin portal. Head back to your dashboard to carry on.
                     </p>
-                    <Link
-                        href="/dashboard"
-                        className="inline-flex h-14 bg-zinc-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest px-8 items-center gap-3 hover:bg-black transition-all"
-                    >
-                        <ArrowLeft className="h-4 w-4" />
-                        Go Back Home
-                    </Link>
+                    <Button href="/dashboard" variant="primary" size="lg" icon={ArrowLeft} className="w-full">
+                        Back to dashboard
+                    </Button>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="flex h-screen bg-white">
+        <div className="flex h-screen bg-canvas">
             <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-            <div className="flex flex-1 flex-col overflow-hidden">
-                <Header onMenuClick={() => setSidebarOpen(true)} />
-                <main className="flex-1 overflow-x-hidden overflow-y-auto bg-zinc-50/20 p-6 sm:p-10">
-                    {children}
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+                <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-12 sm:px-6 lg:px-10">
+                    <div className="mx-auto w-full max-w-[1280px]">
+                        <Header onMenuClick={() => setSidebarOpen(true)} />
+                        <div className="pt-6">{children}</div>
+                    </div>
                 </main>
             </div>
         </div>

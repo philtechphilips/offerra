@@ -18,6 +18,14 @@ interface User {
         status?: string;
     } | null;
     professional_headline?: string | null;
+    username?: string | null;
+    public_profile_enabled?: boolean;
+    location?: string | null;
+    linkedin_url?: string | null;
+    github_url?: string | null;
+    twitter_url?: string | null;
+    portfolio_url?: string | null;
+    profile_theme?: string | null;
     ai_tone?: string;
     notifications_enabled?: boolean;
 }

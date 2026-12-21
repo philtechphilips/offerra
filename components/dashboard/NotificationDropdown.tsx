@@ -48,10 +48,10 @@ export function NotificationDropdown() {
 
     const getIcon = (type: string) => {
         switch (type) {
-            case 'success': return <CheckCircle2 className="h-4 w-4 text-emerald-500" />;
-            case 'warning': return <AlertTriangle className="h-4 w-4 text-amber-500" />;
-            case 'error': return <XCircle className="h-4 w-4 text-red-500" />;
-            default: return <Info className="h-4 w-4 text-blue-500" />;
+            case 'success': return <CheckCircle2 className="h-4 w-4 text-ok" />;
+            case 'warning': return <AlertTriangle className="h-4 w-4 text-warn" />;
+            case 'error': return <XCircle className="h-4 w-4 text-danger" />;
+            default: return <Info className="h-4 w-4 text-brand" />;
         }
     };
 
@@ -67,14 +67,15 @@ export function NotificationDropdown() {
         <div className="relative" ref={dropdownRef}>
             <button 
                 onClick={() => setIsOpen(!isOpen)}
+                aria-label="Notifications"
                 className={cn(
-                    "relative rounded-xl p-2.5 text-zinc-400 transition-all hover:bg-zinc-50 hover:text-blue-600",
-                    isOpen && "bg-zinc-50 text-blue-600"
+                    "relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-line bg-white text-ink-2 transition-colors hover:border-line-strong hover:text-ink",
+                    isOpen && "border-line-strong text-ink"
                 )}
             >
-                <Bell className="h-5 w-5" />
+                <Bell className="h-[17px] w-[17px]" />
                 {unreadCount > 0 && (
-                    <span className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full border-2 border-white bg-red-500 animate-pulse" />
+                    <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-white bg-brand" />
                 )}
             </button>
 
@@ -84,20 +85,20 @@ export function NotificationDropdown() {
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute right-0 mt-3 w-80 sm:w-96 rounded-[2rem] border border-zinc-100 bg-white shadow-[0_40px_80px_-20px_rgba(0,0,0,0.1)] overflow-hidden z-[60]"
+                        className="absolute right-0 z-[60] mt-2 w-80 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_48px_-16px_rgba(29,29,39,0.18)] sm:w-96"
                     >
                         {/* Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-zinc-50 bg-zinc-50/50">
+                        <div className="flex items-center justify-between border-b border-line px-5 py-4">
                             <div>
-                                <h3 className="text-sm font-black text-brand-blue-black">Notifications</h3>
-                                <p className="text-[10px] font-bold text-zinc-400 mt-1">
+                                <h3 className="text-base font-semibold leading-[22px] text-ink">Notifications</h3>
+                                <p className="mt-0.5 text-[13px] leading-[18px] text-ink-3">
                                     {unreadCount} unread
                                 </p>
                             </div>
                             {unreadCount > 0 && (
                                 <button 
                                     onClick={handleMarkAllRead}
-                                    className="p-2 rounded-lg hover:bg-white text-zinc-400 hover:text-blue-600 transition-all group"
+                                    className="rounded-lg p-2 text-ink-3 transition-colors hover:bg-soft hover:text-brand"
                                     title="Mark all as read"
                                 >
                                     <CheckCheck className="h-4 w-4" />
@@ -106,7 +107,7 @@ export function NotificationDropdown() {
                         </div>
 
                         {/* List */}
-                        <div className="max-h-[420px] overflow-y-auto scrollbar-hide py-2">
+                        <div className="max-h-[420px] overflow-y-auto">
                             {(notifications?.length ?? 0) > 0 ? (
                                 (notifications ?? []).map((n) => {
                                     const data = n?.data ?? ({} as Notification['data']);
@@ -116,58 +117,58 @@ export function NotificationDropdown() {
                                         key={n.id}
                                         onClick={() => n.read_at === null && handleMarkAsRead(n.id)}
                                         className={cn(
-                                            "relative group p-4 sm:p-5 flex gap-4 transition-all border-b border-zinc-50/50 last:border-0 hover:bg-zinc-50/50 cursor-pointer",
-                                            !n.read_at && "bg-blue-50/30"
+                                            "relative flex cursor-pointer gap-3.5 border-b border-line px-5 py-4 transition-colors last:border-0 hover:bg-soft/60",
+                                            !n.read_at && "bg-brand-50/40"
                                         )}
                                     >
-                                        <div className="shrink-0 h-10 w-10 rounded-xl bg-white border border-zinc-100 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+                                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-soft">
                                             {getIcon(data.type || 'info')}
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                            <div className="flex items-center justify-between gap-2 mb-1">
-                                                <h4 className="text-xs font-black text-brand-blue-black truncate tracking-tight">
+                                            <div className="mb-0.5 flex items-center justify-between gap-2">
+                                                <h4 className="truncate text-sm font-medium leading-5 text-ink">
                                                     {data.title ?? 'Notification'}
                                                 </h4>
-                                                <span className="text-[9px] font-bold text-zinc-300 shrink-0">
+                                                <span className="shrink-0 text-xs text-ink-4">
                                                     {created && !isNaN(created.getTime()) ? timeAgo(created) : ''}
                                                 </span>
                                             </div>
-                                            <p className="text-[11px] font-medium text-zinc-500 leading-relaxed mb-2">
+                                            <p className="mb-1.5 text-[13px] leading-[18px] text-ink-3">
                                                 {data.message ?? ''}
                                             </p>
                                             {data.action_url && (
                                                 <Link
                                                     href={data.action_url}
-                                                    className="inline-flex items-center text-[10px] font-black text-blue-600 hover:underline"
+                                                    className="inline-flex items-center text-[13px] font-medium text-brand hover:underline"
                                                 >
                                                     View details
                                                 </Link>
                                             )}
                                         </div>
                                         {!n.read_at && (
-                                            <div className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-blue-600" />
+                                            <div className="absolute right-2.5 top-2.5 h-1.5 w-1.5 rounded-full bg-brand" />
                                         )}
                                     </div>
                                     );
                                 })
                             ) : (
-                                <div className="py-20 text-center">
-                                    <div className="h-16 w-16 rounded-3xl bg-zinc-50 flex items-center justify-center mx-auto mb-4 border border-zinc-100">
-                                        <Bell className="h-6 w-6 text-zinc-300" />
+                                <div className="py-14 text-center">
+                                    <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-soft">
+                                        <Bell className="h-5 w-5 text-ink-4" />
                                     </div>
-                                    <p className="text-[11px] font-black text-zinc-300">No new notifications</p>
+                                    <p className="text-sm text-ink-3">No new notifications</p>
                                 </div>
                             )}
                         </div>
 
                         {/* Footer */}
-                        <div className="p-4 border-t border-zinc-50 text-center bg-zinc-50/30">
+                        <div className="border-t border-line p-3 text-center">
                             <button
                                 onClick={() => {
                                     setIsOpen(false);
                                     router.push("/dashboard/activity");
                                 }}
-                                className="text-[11px] font-black text-zinc-400 hover:text-blue-600 transition-colors"
+                                className="text-[13px] font-medium text-brand hover:underline"
                             >
                                 View all activity
                             </button>

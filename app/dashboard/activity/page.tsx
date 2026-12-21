@@ -4,20 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+    AlertTriangle,
+    ArrowUpRight,
     Bell,
+    Check,
+    CheckCheck,
     CheckCircle2,
     Info,
-    AlertTriangle,
-    XCircle,
-    CheckCheck,
-    Trash2,
     Loader2,
-    ArrowUpRight,
+    Trash2,
+    XCircle,
 } from "lucide-react";
 import api from "@/app/lib/api";
 import { cn } from "@/app/lib/utils";
 import { toast } from "sonner";
 import { useNotificationStore, type Notification } from "@/app/store/notificationStore";
+import { Button, Card, Chip, EmptyState, PageHead, Segmented } from "@/components/dashboard/ui";
 
 type Filter = "all" | "unread" | "info" | "success" | "warning" | "error";
 
@@ -54,31 +56,12 @@ function timeAgo(date: Date) {
     return `${Math.floor(months / 12)}y ago`;
 }
 
-function getIcon(type: string) {
-    switch (type) {
-        case "success":
-            return <CheckCircle2 className="h-4 w-4 text-emerald-500" />;
-        case "warning":
-            return <AlertTriangle className="h-4 w-4 text-amber-500" />;
-        case "error":
-            return <XCircle className="h-4 w-4 text-red-500" />;
-        default:
-            return <Info className="h-4 w-4 text-blue-500" />;
-    }
-}
-
-function tonePillClass(type: string) {
-    switch (type) {
-        case "success":
-            return "bg-emerald-50 text-emerald-600";
-        case "warning":
-            return "bg-amber-50 text-amber-600";
-        case "error":
-            return "bg-red-50 text-red-500";
-        default:
-            return "bg-blue-50 text-blue-600";
-    }
-}
+const TYPE_STYLE: Record<string, { icon: React.ComponentType<{ className?: string }>; well: string; tone: "green" | "amber" | "red" | "blue"; label: string }> = {
+    success: { icon: CheckCircle2, well: "bg-ok-bg text-ok", tone: "green", label: "Success" },
+    warning: { icon: AlertTriangle, well: "bg-warn-bg text-warn", tone: "amber", label: "Warning" },
+    error: { icon: XCircle, well: "bg-danger-bg text-danger", tone: "red", label: "Error" },
+    info: { icon: Info, well: "bg-brand-50 text-brand", tone: "blue", label: "Info" },
+};
 
 export default function ActivityPage() {
     const { markAsRead, markAllAsRead, deleteNotification, fetchNotifications } = useNotificationStore();
@@ -198,78 +181,64 @@ export default function ActivityPage() {
 
     const summaryLine = useMemo(() => {
         if (filter === "unread") return `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`;
-        return `${total} notification${total === 1 ? "" : "s"} • ${unreadCount} unread`;
+        return `${total} notification${total === 1 ? "" : "s"} · ${unreadCount} unread`;
     }, [filter, total, unreadCount]);
 
     return (
-        <div className="space-y-8 pb-20">
-            <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-                <div>
-                    <p className="text-[10px] font-black uppercase tracking-[0.25em] text-blue-600 mb-2">Activity</p>
-                    <h1 className="text-3xl font-black tracking-tight text-brand-blue-black">
-                        All your <span className="text-blue-600">notifications</span>
-                    </h1>
-                    <p className="mt-2 text-sm font-medium text-zinc-400">{summaryLine}</p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={handleMarkAllRead}
-                        disabled={unreadCount === 0}
-                        className="btn-secondary h-11 px-5 text-xs flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                        <CheckCheck className="h-4 w-4" />
+        <div className="space-y-6 pb-16">
+            <PageHead
+                title="Activity"
+                subtitle={isLoading && !meta ? "Your notifications and updates." : summaryLine}
+                actions={
+                    <Button icon={CheckCheck} onClick={handleMarkAllRead} disabled={unreadCount === 0}>
                         Mark all read
-                    </button>
-                </div>
-            </header>
+                    </Button>
+                }
+            />
 
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                {FILTERS.map((f) => (
-                    <button
-                        key={f.id}
-                        onClick={() => setFilter(f.id)}
-                        className={cn(
-                            "shrink-0 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
-                            filter === f.id
-                                ? "bg-[#1C4ED8] text-white"
-                                : "bg-zinc-50 text-zinc-400 hover:bg-zinc-100 hover:text-blue-600"
-                        )}
-                    >
-                        {f.label}
-                    </button>
-                ))}
+            <div className="-mx-1 overflow-x-auto px-1 pb-1 no-scrollbar">
+                <Segmented options={FILTERS.map((f) => ({ value: f.id, label: f.label }))} value={filter} onChange={setFilter} />
             </div>
 
-            <div className="rounded-3xl border border-zinc-100 bg-white overflow-hidden">
+            <Card className="overflow-hidden">
                 {isLoading ? (
-                    <div className="flex flex-col items-center justify-center py-24 gap-3">
-                        <Loader2 className="h-8 w-8 text-blue-600 animate-spin" />
-                        <p className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Loading activity...</p>
+                    <div aria-busy="true" aria-label="Loading activity" className="divide-y divide-line">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                            <div key={i} className="flex gap-4 p-5">
+                                <div className="h-10 w-10 shrink-0 animate-pulse rounded-xl bg-soft" />
+                                <div className="flex-1 space-y-2 pt-1">
+                                    <div className="h-3.5 w-1/3 animate-pulse rounded bg-soft" />
+                                    <div className="h-3 w-2/3 animate-pulse rounded bg-soft" />
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 ) : items.length === 0 ? (
-                    <div className="py-24 text-center">
-                        <div className="h-16 w-16 rounded-3xl bg-zinc-50 flex items-center justify-center mx-auto mb-4 border border-zinc-100">
-                            <Bell className="h-6 w-6 text-zinc-300" />
-                        </div>
-                        <p className="text-sm font-black text-brand-blue-black mb-1">Nothing here yet</p>
-                        <p className="text-[11px] font-medium text-zinc-400 max-w-xs mx-auto">
-                            {filter === "unread"
-                                ? "You're all caught up — no unread notifications."
-                                : "We'll surface job updates, AI suggestions and reminders here."}
-                        </p>
-                    </div>
+                    <EmptyState
+                        icon={Bell}
+                        title={filter === "unread" ? "You're all caught up" : "Nothing here yet"}
+                        body={
+                            filter === "unread"
+                                ? "No unread notifications."
+                                : filter === "all"
+                                  ? "Job updates and reminders will show up here."
+                                  : "No notifications of this type."
+                        }
+                        className="py-16"
+                    />
                 ) : (
-                    <div className="divide-y divide-zinc-50">
+                    <ul className="divide-y divide-line">
                         <AnimatePresence initial={false}>
                             {items.map((n) => {
-                                const data = n?.data ?? ({} as Notification['data']);
+                                const data = n?.data ?? ({} as Notification["data"]);
                                 const type = data.type || "info";
+                                const style = TYPE_STYLE[type] ?? TYPE_STYLE.info;
+                                const Icon = style.icon;
                                 const isUnread = n.read_at === null;
                                 const created = n?.created_at ? new Date(n.created_at) : null;
                                 const validDate = created && !isNaN(created.getTime());
                                 return (
-                                    <motion.div
+                                    <motion.li
                                         key={n.id}
                                         layout
                                         initial={{ opacity: 0, y: 8 }}
@@ -277,68 +246,63 @@ export default function ActivityPage() {
                                         exit={{ opacity: 0, height: 0 }}
                                         transition={{ duration: 0.18 }}
                                         className={cn(
-                                            "group relative flex gap-4 p-5 sm:p-6 transition-colors",
-                                            isUnread ? "bg-blue-50/30" : "hover:bg-zinc-50/50"
+                                            "group relative flex gap-4 p-5 transition-colors",
+                                            isUnread ? "bg-brand-50/50" : "hover:bg-soft/60"
                                         )}
                                     >
-                                        <div className="shrink-0 h-10 w-10 rounded-xl bg-white border border-zinc-100 flex items-center justify-center">
-                                            {getIcon(type)}
-                                        </div>
+                                        {isUnread && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
+                                        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", style.well)}>
+                                            <Icon className="h-[18px] w-[18px]" />
+                                        </span>
 
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-start justify-between gap-3 mb-1">
-                                                <h3 className="text-sm font-black text-brand-blue-black tracking-tight truncate">
-                                                    {data.title ?? 'Notification'}
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <h3 className="line-clamp-2 text-sm font-semibold leading-5 text-ink sm:line-clamp-1">
+                                                    {isUnread && <span className="sr-only">Unread: </span>}
+                                                    {data.title ?? "Notification"}
                                                 </h3>
-                                                <span className="shrink-0 text-[10px] font-bold text-zinc-300">
-                                                    {validDate ? timeAgo(created!) : ''}
+                                                <span className="shrink-0 whitespace-nowrap text-xs leading-5 text-ink-4 tabular-nums">
+                                                    {validDate ? timeAgo(created!) : ""}
                                                 </span>
                                             </div>
-                                            <p className="text-xs font-medium text-zinc-500 leading-relaxed">
-                                                {data.message ?? ''}
-                                            </p>
-                                            <div className="flex items-center flex-wrap gap-2 mt-3">
-                                                <span
-                                                    className={cn(
-                                                        "px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest",
-                                                        tonePillClass(type)
-                                                    )}
-                                                >
-                                                    {type}
-                                                </span>
+                                            {data.message && <p className="mt-0.5 text-[13px] leading-5 text-ink-3">{data.message}</p>}
+                                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                                                <Chip tone={style.tone}>{style.label}</Chip>
                                                 {isUnread && (
-                                                    <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-widest bg-blue-600 text-white">
+                                                    <Chip tone="blue" dot>
                                                         New
-                                                    </span>
+                                                    </Chip>
                                                 )}
                                                 {data.action_url && (
                                                     <Link
                                                         href={data.action_url}
                                                         onClick={() => isUnread && handleMarkAsRead(n.id)}
-                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-widest text-blue-600 hover:bg-blue-50 transition-colors"
+                                                        className="inline-flex items-center gap-1 rounded-md px-1.5 text-[13px] font-medium leading-[22px] text-brand transition-colors hover:bg-brand-50"
                                                     >
                                                         View details
-                                                        <ArrowUpRight className="h-3 w-3" />
+                                                        <ArrowUpRight className="h-3.5 w-3.5" />
                                                     </Link>
                                                 )}
                                             </div>
                                         </div>
 
-                                        <div className="shrink-0 flex items-center gap-1 self-start">
+                                        <div className="flex shrink-0 items-start gap-1">
                                             {isUnread && (
                                                 <button
                                                     onClick={() => handleMarkAsRead(n.id)}
-                                                    className="p-2 rounded-lg text-zinc-400 hover:text-blue-600 hover:bg-blue-50 transition-all"
+                                                    className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-4 transition-colors hover:bg-white hover:text-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
                                                     title="Mark as read"
+                                                    aria-label="Mark as read"
                                                 >
-                                                    <CheckCircle2 className="h-4 w-4" />
+                                                    <Check className="h-4 w-4" />
                                                 </button>
                                             )}
                                             <button
                                                 onClick={() => handleDelete(n.id)}
                                                 disabled={pendingDeleteId === n.id}
-                                                className="p-2 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 transition-all disabled:opacity-50"
+                                                className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-4 transition-colors hover:bg-danger-bg hover:text-danger focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15 disabled:opacity-50"
                                                 title="Delete"
+                                                aria-label="Delete notification"
                                             >
                                                 {pendingDeleteId === n.id ? (
                                                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -347,24 +311,23 @@ export default function ActivityPage() {
                                                 )}
                                             </button>
                                         </div>
-                                    </motion.div>
+                                    </motion.li>
                                 );
                             })}
                         </AnimatePresence>
-
-                        {(meta?.has_more || isLoadingMore) && (
-                            <div ref={observerTarget} className="flex items-center justify-center py-6">
-                                {isLoadingMore && (
-                                    <div className="flex items-center gap-2 text-zinc-400">
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                        <span className="text-[10px] font-black uppercase tracking-widest">Loading more...</span>
-                                    </div>
-                                )}
-                            </div>
+                    </ul>
+                )}
+                {!isLoading && items.length > 0 && (meta?.has_more || isLoadingMore) && (
+                    <div ref={observerTarget} className="flex items-center justify-center border-t border-line py-5">
+                        {isLoadingMore && (
+                            <span className="flex items-center gap-2 text-[13px] text-ink-3">
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                                Loading more…
+                            </span>
                         )}
                     </div>
                 )}
-            </div>
+            </Card>
         </div>
     );
 }

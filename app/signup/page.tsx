@@ -9,12 +9,15 @@ import api from "@/app/lib/api";
 import { useAuthStore } from "@/app/store/authStore";
 import { toast } from "sonner";
 import {
+    AuthHeading,
     AuthShell,
-    BrandMark,
+    Checkbox,
     Field,
-    PasswordField,
+    FormError,
     GoogleButton,
     OrDivider,
+    PasswordField,
+    SubmitButton,
 } from "@/components/auth/AuthShell";
 
 export default function SignupPage() {
@@ -69,31 +72,17 @@ export default function SignupPage() {
 
     return (
         <AuthShell mode="signup">
-            <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4 }}
-                className="w-full max-w-sm"
-            >
-                <BrandMark className="mb-10 lg:mb-14" />
-
-                <h1 className="text-[34px] sm:text-4xl font-black tracking-tight text-zinc-900 mb-1">
-                    Sign up
-                </h1>
-                <p className="text-sm text-zinc-400 mb-8">Create your free account in seconds.</p>
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+                <AuthHeading title="Create your account" subtitle="Free to start. Takes less than a minute." />
 
                 <form onSubmit={handleSignup} className="space-y-5">
-                    {error && (
-                        <div className="p-3 bg-red-50 border border-red-100 rounded-xl text-red-500 text-xs font-bold">
-                            {error}
-                        </div>
-                    )}
+                    {error && <FormError>{error}</FormError>}
 
                     <Field
-                        label="Full Name"
+                        label="Full name"
                         icon={<User className="h-4 w-4" />}
                         type="text"
-                        placeholder="John Doe"
+                        placeholder="Your name"
                         value={name}
                         onChange={setName}
                         autoComplete="name"
@@ -101,10 +90,10 @@ export default function SignupPage() {
                     />
 
                     <Field
-                        label="Email Address"
+                        label="Email"
                         icon={<Mail className="h-4 w-4" />}
                         type="email"
-                        placeholder="johndoe@gmail.com"
+                        placeholder="you@example.com"
                         value={email}
                         onChange={setEmail}
                         autoComplete="email"
@@ -118,50 +107,36 @@ export default function SignupPage() {
                         show={showPassword}
                         onToggle={() => setShowPassword((s) => !s)}
                         autoComplete="new-password"
-                        placeholder="Min. 8 characters"
+                        placeholder="At least 8 characters"
                     />
 
-                    <label className="flex items-start gap-2 cursor-pointer select-none pt-1">
-                        <input
-                            type="checkbox"
-                            checked={agree}
-                            onChange={(e) => setAgree(e.target.checked)}
-                            className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-zinc-900 accent-zinc-900"
-                        />
-                        <span className="text-[11px] text-zinc-500 leading-relaxed">
-                            I agree to the{" "}
-                            <Link href="/terms" className="text-zinc-900 font-bold underline underline-offset-2">
-                                Terms
-                            </Link>{" "}
-                            and{" "}
-                            <Link href="/privacy" className="text-zinc-900 font-bold underline underline-offset-2">
-                                Privacy Policy
-                            </Link>
-                            .
-                        </span>
-                    </label>
+                    <Checkbox checked={agree} onChange={setAgree}>
+                        I agree to the{" "}
+                        <Link href="/terms" className="font-medium text-ink underline underline-offset-2">
+                            Terms
+                        </Link>{" "}
+                        and{" "}
+                        <Link href="/privacy" className="font-medium text-ink underline underline-offset-2">
+                            Privacy Policy
+                        </Link>
+                        .
+                    </Checkbox>
 
-                    <button
-                        type="submit"
-                        disabled={isLoading}
-                        className="w-full h-12 bg-[#1C4ED8] text-white rounded-xl font-bold text-sm hover:bg-[#1e40af] transition-all flex items-center justify-center gap-2 active:scale-[0.99] disabled:opacity-60 shadow-sm shadow-[#1C4ED8]/20"
-                    >
-                        {isLoading ? "Creating account..." : "Sign up"}
-                    </button>
+                    <SubmitButton loading={isLoading} loadingLabel="Creating account…">
+                        Create account
+                    </SubmitButton>
                 </form>
 
                 <OrDivider />
 
                 <GoogleButton onClick={handleGoogle} label="Sign up with Google" />
 
-                <div className="mt-6">
-                    <p className="text-sm text-zinc-500">
-                        Already have an account?{" "}
-                        <Link href="/login" className="text-[#1C4ED8] font-bold hover:underline underline-offset-4">
-                            Sign in
-                        </Link>
-                    </p>
-                </div>
+                <p className="mt-8 text-sm leading-5 text-ink-3">
+                    Already have an account?{" "}
+                    <Link href="/login" className="font-medium text-brand underline-offset-4 hover:underline">
+                        Sign in
+                    </Link>
+                </p>
             </motion.div>
         </AuthShell>
     );

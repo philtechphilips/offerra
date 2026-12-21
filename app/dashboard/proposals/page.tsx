@@ -1,46 +1,60 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-    PenTool, Sparkles, Loader2, Copy, CheckCircle2,
-    FileText, Zap, RefreshCw, Eye
-} from "lucide-react";
+import React, { useState } from "react";
+import { MessageSquareText, Sparkles, Copy, Check, Download, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
-import { cn } from "@/app/lib/utils";
 import CVPreviewModal from "@/components/ui/CVPreviewModal";
+import { Button, Card, Chip, PageHead, Segmented, StepCard } from "@/components/dashboard/ui";
+import {
+    HistoryMenu,
+    JobDescriptionBox,
+    OutputPlaceholder,
+    PaperText,
+    ResumeStep,
+    labelFor,
+    printText,
+    useJobFromQuery,
+    useLocalHistory,
+    useResumes,
+} from "@/components/dashboard/writer";
 
 interface ProposalResult {
     proposal: string;
     strategy_used: string;
 }
 
+type Channel = "upwork" | "referral" | "outreach";
+
+const CHANNEL_LABEL: Record<Channel, string> = {
+    upwork: "Upwork",
+    referral: "Referral",
+    outreach: "Direct outreach",
+};
+
+type SavedProposal = {
+    id: string;
+    createdAt: string;
+    label: string;
+    proposal: string;
+    strategy: string;
+    jobDescription: string;
+    channel: Channel;
+};
+
 export default function ProposalWriterPage() {
     const [jobDescription, setJobDescription] = useState("");
     const [isGenerating, setIsGenerating] = useState(false);
-    const [cvs, setCvs] = useState<any[]>([]);
-    const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
+    const [channel, setChannel] = useState<Channel>("upwork");
     const [result, setResult] = useState<ProposalResult | null>(null);
+    const [seconds, setSeconds] = useState<number | null>(null);
     const [editedProposal, setEditedProposal] = useState("");
     const [hasCopied, setHasCopied] = useState(false);
     const [previewCv, setPreviewCv] = useState<any | null>(null);
 
-    useEffect(() => {
-        const fetchCVs = async () => {
-            try {
-                const res = await api.get('/cv');
-                const list = res.data.cvs || [];
-                setCvs(list);
-                const active = list.find((c: any) => c.is_active);
-                if (active) setSelectedCvId(active.id);
-                else if (list.length > 0) setSelectedCvId(list[0].id);
-            } catch (err) {
-                console.error("Failed to load CVs");
-            }
-        };
-        fetchCVs();
-    }, []);
+    const { cvs, loading: cvsLoading, selectedId: selectedCvId, setSelectedId: setSelectedCvId } = useResumes();
+    const jobLabel = useJobFromQuery(setJobDescription);
+    const history = useLocalHistory<SavedProposal>("offerra-proposals-v1");
 
     const handleGenerate = async () => {
         if (!jobDescription.trim()) {
@@ -48,20 +62,45 @@ export default function ProposalWriterPage() {
             return;
         }
         setIsGenerating(true);
-        const loadingId = toast.loading("AI is writing your proposal...");
+        const startedAt = Date.now();
+        const loadingId = toast.loading("Writing your proposal...");
         try {
             const res = await api.post('/cv/proposal', {
                 job_description: jobDescription,
-                cv_id: selectedCvId
+                cv_id: selectedCvId,
+                channel,
             });
+            const text = res.data?.proposal ?? "";
             setResult(res.data);
-            setEditedProposal(res.data?.proposal ?? "");
-            toast.success("Proposal ready!", { id: loadingId });
+            setEditedProposal(text);
+            setSeconds(Math.max(1, Math.round((Date.now() - startedAt) / 1000)));
+            if (text) {
+                history.add({
+                    id: String(Date.now()),
+                    createdAt: new Date().toISOString(),
+                    label: labelFor(jobLabel, jobDescription, "Proposal"),
+                    proposal: text,
+                    strategy: res.data?.strategy_used ?? "",
+                    jobDescription,
+                    channel,
+                });
+            }
+            toast.success("Your proposal is ready.", { id: loadingId });
         } catch (err: any) {
             toast.error(err.response?.data?.error || "Failed to generate proposal.", { id: loadingId });
         } finally {
             setIsGenerating(false);
         }
+    };
+
+    const openSaved = (id: string) => {
+        const item = history.items.find((h) => h.id === id);
+        if (!item) return;
+        setResult({ proposal: item.proposal, strategy_used: item.strategy });
+        setEditedProposal(item.proposal);
+        setJobDescription(item.jobDescription);
+        setChannel(item.channel ?? "upwork");
+        setSeconds(null);
     };
 
     const copyToClipboard = () => {
@@ -73,179 +112,121 @@ export default function ProposalWriterPage() {
     };
 
     return (
-        <div className="w-full min-h-full pb-20">
+        <div className="w-full space-y-6 pb-12">
+            <PageHead
+                eyebrow={<Chip tone="blue" icon={Sparkles}>AI-powered</Chip>}
+                title="Proposal writer"
+                subtitle="Generate proposals for Upwork, referrals or direct outreach — tailored to the post and your background."
+                actions={
+                    <HistoryMenu
+                        title="Recent proposals"
+                        note="Saved in this browser only."
+                        empty="Proposals you write show up here."
+                        icon={MessageSquareText}
+                        items={history.items.map((h) => ({
+                            id: h.id,
+                            title: h.label,
+                            meta: `${new Date(h.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })} · ${CHANNEL_LABEL[h.channel] ?? "Upwork"}`,
+                        }))}
+                        onOpen={openSaved}
+                        onRemove={history.remove}
+                    />
+                }
+            />
 
-            {/* Page header */}
-            <div className="mb-8">
-                <div className="flex items-center gap-2 mb-3">
-                    <div className="h-7 w-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center">
-                        <PenTool className="h-3.5 w-3.5 text-blue-600" />
-                    </div>
-                    <span className="text-xs font-black uppercase tracking-widest text-blue-600">AI-Powered</span>
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,0.63fr)_minmax(0,1fr)]">
+                <div className="space-y-4 lg:sticky lg:top-6">
+                    <ResumeStep
+                        cvs={cvs}
+                        loading={cvsLoading}
+                        selectedId={selectedCvId}
+                        onSelect={setSelectedCvId}
+                        onPreview={setPreviewCv}
+                    />
+
+                    <StepCard n={2} title="Job or gig post" subtitle={jobLabel ?? "Paste the post, the role or what the client needs"}>
+                        <JobDescriptionBox
+                            value={jobDescription}
+                            onChange={setJobDescription}
+                            placeholder="Paste the job post: what they're building, the skills they want and any must-haves."
+                        />
+                    </StepCard>
+
+                    <StepCard n={3} title="Channel">
+                        <Segmented
+                            full
+                            value={channel}
+                            onChange={setChannel}
+                            options={(Object.keys(CHANNEL_LABEL) as Channel[]).map((c) => ({ value: c, label: CHANNEL_LABEL[c] }))}
+                        />
+                    </StepCard>
+
+                    <Button
+                        variant="primary"
+                        size="lg"
+                        icon={result ? RefreshCw : Sparkles}
+                        loading={isGenerating}
+                        onClick={handleGenerate}
+                        disabled={!jobDescription.trim() || !selectedCvId}
+                        className="w-full"
+                    >
+                        {isGenerating ? "Writing your proposal..." : result ? "Regenerate proposal" : "Write my proposal"}
+                    </Button>
                 </div>
-                <h1 className="text-3xl font-black tracking-tight text-zinc-900">Proposal Writer</h1>
-                <p className="text-sm text-zinc-400 mt-1.5 max-w-xl">
-                    Generate high-converting Upwork proposals in seconds — tailored to the job post and your background.
-                </p>
-            </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-
-                {/* Left: Controls */}
-                <div className="lg:col-span-2 space-y-4 lg:sticky lg:top-6">
-
-                    {/* Step 1: Select CV */}
-                    <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                        <div className="flex items-center gap-3 px-5 py-4 border-b border-zinc-50">
-                            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[10px] font-black text-white shrink-0">1</span>
-                            <span className="text-sm font-black text-zinc-900">Select Resume</span>
+                <Card className="overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                            <h3 className="text-[15px] font-semibold leading-5 text-ink">Proposal</h3>
+                            {result && seconds != null && (
+                                <Chip tone="green" dot>
+                                    Ready in {seconds} {seconds === 1 ? "second" : "seconds"}
+                                </Chip>
+                            )}
+                            {result && seconds == null && <Chip tone="gray">From history</Chip>}
                         </div>
-                        <div className="p-4">
-                            {cvs.length === 0 ? (
-                                <div className="flex flex-col items-center py-6 text-center">
-                                    <p className="text-xs font-bold text-zinc-400 mb-3">No resumes found</p>
-                                    <a href="/dashboard/profile" className="inline-flex items-center gap-1.5 h-8 px-4 rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700 transition-all">
-                                        Go to Profile
-                                    </a>
-                                </div>
-                            ) : (
-                                <div className="space-y-2">
-                                    {cvs.map((cv) => (
-                                        <div
-                                            key={cv.id}
-                                            onClick={() => setSelectedCvId(cv.id)}
-                                            className={cn(
-                                                "w-full text-left flex items-center gap-3 p-3 rounded-xl text-sm transition-all border cursor-pointer",
-                                                selectedCvId === cv.id
-                                                    ? "bg-blue-600 text-white border-blue-600"
-                                                    : "bg-zinc-50 text-zinc-700 border-transparent hover:border-zinc-200 hover:bg-white"
-                                            )}
-                                        >
-                                            <div className={cn("h-7 w-7 shrink-0 rounded-lg flex items-center justify-center", selectedCvId === cv.id ? "bg-white/20" : "bg-white border border-zinc-100")}>
-                                                <FileText className={cn("h-3.5 w-3.5", selectedCvId === cv.id ? "text-white" : "text-blue-600")} />
-                                            </div>
-                                            <div className="min-w-0 flex-1">
-                                                <p className="text-xs font-bold truncate">{cv.profile_name || cv.filename}</p>
-                                                {cv.is_active && <p className={cn("text-[10px]", selectedCvId === cv.id ? "text-blue-200" : "text-blue-500")}>Active</p>}
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={(e) => { e.stopPropagation(); setPreviewCv(cv); }}
-                                                title="View resume"
-                                                className={cn(
-                                                    "h-6 w-6 shrink-0 rounded-md flex items-center justify-center transition-all",
-                                                    selectedCvId === cv.id ? "text-white/80 hover:bg-white/20" : "text-zinc-400 hover:bg-zinc-100 hover:text-blue-600"
-                                                )}
-                                            >
-                                                <Eye className="h-3.5 w-3.5" />
-                                            </button>
-                                            {selectedCvId === cv.id && <CheckCircle2 className="h-4 w-4 shrink-0 text-white" />}
+                        {result && (
+                            <div className="flex items-center gap-2.5">
+                                <Button size="sm" icon={hasCopied ? Check : Copy} onClick={copyToClipboard} className="h-[34px] rounded-[10px]">
+                                    {hasCopied ? "Copied" : "Copy"}
+                                </Button>
+                                <Button size="sm" variant="dark" icon={Download} onClick={() => printText("Proposal", editedProposal)} className="rounded-[10px]">
+                                    Export PDF
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+
+                    {result ? (
+                        <>
+                            <div className="px-6 pb-7 pt-8 sm:px-8">
+                                <PaperText value={editedProposal} onChange={setEditedProposal} label="Proposal text" />
+                            </div>
+                            {result.strategy_used && (
+                                <div className="px-6 pb-6">
+                                    <div className="flex gap-3 rounded-xl bg-brand-50 p-4">
+                                        <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-white text-brand">
+                                            <Sparkles className="h-[15px] w-[15px]" />
+                                        </span>
+                                        <div className="space-y-0.5">
+                                            <div className="text-[13px] font-semibold leading-[18px] text-brand-deep">Why this approach</div>
+                                            <p className="text-[13px] leading-[19px] text-ink-2">{result.strategy_used}</p>
                                         </div>
-                                    ))}
+                                    </div>
                                 </div>
                             )}
-                        </div>
-                    </div>
-
-                    {/* Step 2: Job post */}
-                    <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-50">
-                            <div className="flex items-center gap-3">
-                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[10px] font-black text-white shrink-0">2</span>
-                                <span className="text-sm font-black text-zinc-900">Job / Gig Post</span>
-                            </div>
-                            <span className="text-[10px] text-zinc-300 font-bold">{jobDescription.length} chars</span>
-                        </div>
-                        <div className="p-4">
-                            <textarea
-                                value={jobDescription}
-                                onChange={(e) => setJobDescription(e.target.value)}
-                                placeholder="Paste the Upwork job post or job description here..."
-                                className="w-full h-56 p-3 rounded-xl bg-zinc-50 border border-zinc-100 focus:bg-white focus:border-blue-500 transition-all outline-none text-sm text-zinc-700 leading-relaxed resize-none"
-                            />
-                        </div>
-                    </div>
-
-                    <button
-                        onClick={handleGenerate}
-                        disabled={isGenerating || !jobDescription.trim() || !selectedCvId}
-                        className="w-full h-12 rounded-xl bg-blue-600 text-white text-sm font-black flex items-center justify-center gap-2.5 transition-all hover:bg-blue-700 active:scale-[0.99] disabled:opacity-40"
-                    >
-                        {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                        {isGenerating ? "Writing your proposal..." : "Generate Proposal"}
-                    </button>
-                </div>
-
-                {/* Right: Output */}
-                <div className="lg:col-span-3">
-                    <AnimatePresence mode="wait">
-                        {result ? (
-                            <motion.div
-                                key="result"
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -8 }}
-                                className="space-y-4"
-                            >
-                                <div className="rounded-2xl border border-zinc-100 bg-white overflow-hidden">
-                                    {/* Action bar */}
-                                    <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-50">
-                                        <div>
-                                            <p className="text-sm font-black text-zinc-900">Your Proposal</p>
-                                            <p className="text-[11px] text-zinc-400">Edit it, then paste on Upwork</p>
-                                        </div>
-                                        <button
-                                            onClick={copyToClipboard}
-                                            className={cn(
-                                                "flex items-center gap-1.5 h-8 px-4 rounded-lg text-xs font-bold transition-all",
-                                                hasCopied
-                                                    ? "bg-emerald-500 text-white"
-                                                    : "bg-blue-600 text-white hover:bg-blue-700"
-                                            )}
-                                        >
-                                            {hasCopied ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                                            {hasCopied ? "Copied!" : "Copy to Upwork"}
-                                        </button>
-                                    </div>
-
-                                    {/* Proposal body */}
-                                    <div className="p-6">
-                                        <textarea
-                                            value={editedProposal}
-                                            onChange={(e) => setEditedProposal(e.target.value)}
-                                            spellCheck
-                                            className="w-full min-h-96 bg-zinc-50 border border-zinc-100 rounded-xl p-5 outline-none focus:bg-white focus:border-blue-500 transition-all text-sm text-zinc-700 leading-relaxed resize-y"
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Strategy note */}
-                                {result.strategy_used && (
-                                    <div className="rounded-2xl border border-zinc-100 bg-white p-5">
-                                        <div className="flex items-center gap-2 mb-2">
-                                            <Zap className="h-3.5 w-3.5 text-blue-600" />
-                                            <span className="text-xs font-black text-zinc-400 uppercase tracking-widest">Strategy applied</span>
-                                        </div>
-                                        <p className="text-sm text-zinc-600 leading-relaxed italic">"{result.strategy_used}"</p>
-                                    </div>
-                                )}
-                            </motion.div>
-                        ) : (
-                            <motion.div
-                                key="placeholder"
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                className="rounded-2xl border-2 border-dashed border-zinc-100 flex flex-col items-center justify-center text-center p-12 min-h-80 bg-zinc-50/30"
-                            >
-                                <div className="h-12 w-12 rounded-2xl bg-white border border-zinc-100 flex items-center justify-center mb-4">
-                                    <PenTool className="h-5 w-5 text-zinc-200" />
-                                </div>
-                                <p className="text-sm font-bold text-zinc-300 mb-1">Your proposal will appear here</p>
-                                <p className="text-xs text-zinc-300 max-w-xs">Select a resume and paste a job post on the left, then click generate.</p>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                </div>
+                        </>
+                    ) : (
+                        <OutputPlaceholder
+                            icon={MessageSquareText}
+                            busy={isGenerating}
+                            title="Your proposal shows up here"
+                            busyTitle="Writing your proposal…"
+                            body="Pick a resume, paste the post and choose where you're sending it. You can edit every word before you send."
+                            busyBody="Opening with the client's problem and backing it with your best matching work. This usually takes 10 to 30 seconds."
+                        />
+                    )}
+                </Card>
             </div>
 
             <CVPreviewModal cv={previewCv} onClose={() => setPreviewCv(null)} />

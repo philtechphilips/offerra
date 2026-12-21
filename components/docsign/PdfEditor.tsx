@@ -4,16 +4,17 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from "react"
 import * as pdfjs from "pdfjs-dist";
 import { PDFDocument, rgb, StandardFonts, degrees } from "pdf-lib";
 import SignaturePad from "signature_pad";
-import { 
-    X, 
-    Download, 
-    Save, 
-    Sparkles, 
-    PenTool, 
-    Type, 
-    Trash2, 
-    ChevronLeft, 
-    ChevronRight,
+import {
+    Check,
+    Cloud,
+    CloudOff,
+    Download,
+    Save,
+    Send,
+    Sparkles,
+    PenTool,
+    Trash2,
+    ChevronLeft,
     Loader2,
     ZoomIn,
     ZoomOut,
@@ -22,19 +23,19 @@ import {
     Italic,
     Type as TypeIcon,
     Palette,
-    Maximize2,
     Calendar,
     CheckSquare,
     Signature as SignatureIcon,
     Pencil,
-    ShieldAlert,
-    Copy,
-    Layout,
-    CheckCircle2
+    Stamp,
+    CaseSensitive,
+    Files,
+    FileWarning,
 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
 import { cn } from "@/app/lib/utils";
+import { Button, Chip } from "@/components/dashboard/ui";
 import SignatureModal from "./SignatureModal";
 import { ADDITIONAL_FONTS, type FontConfig } from "./fonts";
 
@@ -101,6 +102,10 @@ interface PdfEditorProps {
     onClose?: () => void;
     guestToken?: string;
     onGuestSubmitted?: () => void;
+    /** Shown in the top bar, e.g. the document's name. Defaults to "Fill & sign". */
+    title?: string;
+    /** Shown under the title, e.g. who sent it. Defaults to the page count. */
+    subtitle?: string;
 }
 
 // Sub-component for individual page rendering
@@ -339,13 +344,13 @@ const PdfPage = React.memo(({
     }, [interaction, scale, onFieldUpdate]);
 
     return (
-        <div 
+        <div
             ref={containerRef}
             data-page-number={pageNumber}
-            className="relative shadow-2xl bg-white border border-zinc-200 rounded-sm mb-12 last:mb-0 transition-all pdf-page-container"
+            className="relative mb-10 rounded-sm border border-line bg-white shadow-[0_12px_32px_-16px_rgba(29,29,39,0.22)] last:mb-0 pdf-page-container"
         >
-            <div className="absolute -left-12 top-0 text-zinc-500 font-black text-[10px] uppercase opacity-40">
-                P.{pageNumber}
+            <div aria-hidden className="absolute -left-10 top-0 hidden font-mono text-[11px] font-medium leading-4 text-ink-4 sm:block">
+                {String(pageNumber).padStart(2, "0")}
             </div>
             
             <canvas
@@ -374,7 +379,7 @@ const PdfPage = React.memo(({
                     onMouseDown={(e) => startInteraction(field.id, 'move', e)}
                     className={cn(
                         "absolute group transition-shadow",
-                        selectedFieldId === field.id ? "z-30 ring-2 ring-blue-500 rounded" : "z-20 ring-1 ring-transparent hover:ring-zinc-200",
+                        selectedFieldId === field.id ? "z-30 rounded ring-2 ring-brand" : "z-20 rounded ring-1 ring-transparent hover:ring-brand-300",
                         !canEditField(field) && "opacity-80"
                     )}
                     style={{ 
@@ -427,9 +432,10 @@ const PdfPage = React.memo(({
                             {field.type === 'date' && (
                                 <div className="absolute top-1 right-1 opacity-0 group-hover/field:opacity-100 transition-opacity">
                                     <div className="relative">
-                                        <Calendar className="h-3 w-3 text-blue-500" />
-                                        <input 
+                                        <Calendar className="h-3 w-3 text-brand" />
+                                        <input
                                             type="date"
+                                            aria-label="Pick a date"
                                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                                             onChange={(e) => {
                                                 if (!canEditField(field)) return;
@@ -448,18 +454,24 @@ const PdfPage = React.memo(({
                                 onFieldUpdate(field.id, { value: field.value === 'true' ? 'false' : 'true' });
                             }}
                             className={cn(
-                                "w-full h-full flex items-center justify-center border border-zinc-300 rounded-md cursor-pointer transition-all",
-                                field.value === 'true' ? "bg-blue-600 border-blue-600" : "bg-white hover:bg-zinc-50"
+                                "w-full h-full flex items-center justify-center rounded-md border cursor-pointer transition-colors",
+                                field.value === 'true' ? "border-brand bg-brand" : "border-line-strong bg-white hover:bg-soft"
                             )}
                         >
-                            {field.value === 'true' && <CheckCircle2 className="h-4 w-4 text-white" />}
+                            {field.value === 'true' && <Check className="h-4 w-4 text-white" strokeWidth={3} />}
                         </div>
                     ) : field.type === 'initials' ? (
-                        <div className="w-full h-full flex items-center justify-center bg-blue-50/10 border border-dashed border-blue-200 rounded animate-in fade-in">
-                            <span className="text-xs font-black text-blue-400 opacity-50 uppercase tracking-widest">Initials</span>
+                        <div
+                            className={cn(
+                                "w-full h-full flex items-center justify-center overflow-hidden rounded",
+                                !field.value && "border border-dashed border-brand-300 bg-brand-50/60"
+                            )}
+                        >
                             {field.value ? (
                                 <img src={field.value} alt="Initials" className="w-full h-full object-fill pointer-events-none p-1" />
-                            ) : null}
+                            ) : (
+                                <span className="truncate px-1 text-[11px] font-medium text-brand">Initials</span>
+                            )}
                         </div>
                     ) : field.type === 'signature' ? (
                         <div 
@@ -470,10 +482,11 @@ const PdfPage = React.memo(({
                             }}
                         >
                             {field.value ? (
-                                <img src={field.value} className="w-full h-full object-fill pointer-events-none" />
+                                <img src={field.value} alt="Signature" className="w-full h-full object-fill pointer-events-none" />
                             ) : (
-                                <div className="flex flex-col items-center justify-center w-full h-full border border-blue-200 border-dashed rounded-lg bg-blue-50/50">
-                                    <PenTool className="h-4 w-4 text-blue-500 opacity-50" />
+                                <div className="flex w-full h-full cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-dashed border-brand-300 bg-brand-50/60 px-2 text-brand">
+                                    <PenTool className="h-3.5 w-3.5 shrink-0" />
+                                    <span className="truncate text-xs font-medium">Click to sign</span>
                                 </div>
                             )}
                         </div>
@@ -490,32 +503,35 @@ const PdfPage = React.memo(({
                         <>
                             <div
                                 onMouseDown={(e) => startInteraction(field.id, 'resize', e, 'nw')}
-                                className="absolute -top-1 -left-1 h-3 w-3 bg-blue-600 rounded-full cursor-nwse-resize border-2 border-white shadow-sm z-40"
+                                className="absolute -top-1 -left-1 h-3 w-3 bg-brand rounded-full cursor-nwse-resize border-2 border-white z-40"
                             />
                             <div
                                 onMouseDown={(e) => startInteraction(field.id, 'resize', e, 'ne')}
-                                className="absolute -top-1 -right-1 h-3 w-3 bg-blue-600 rounded-full cursor-nesw-resize border-2 border-white shadow-sm z-40"
+                                className="absolute -top-1 -right-1 h-3 w-3 bg-brand rounded-full cursor-nesw-resize border-2 border-white z-40"
                             />
                             <div
                                 onMouseDown={(e) => startInteraction(field.id, 'resize', e, 'se')}
-                                className="absolute -bottom-1 -right-1 h-3 w-3 bg-blue-600 rounded-full cursor-nwse-resize border-2 border-white shadow-sm z-40"
+                                className="absolute -bottom-1 -right-1 h-3 w-3 bg-brand rounded-full cursor-nwse-resize border-2 border-white z-40"
                             />
                             <div
                                 onMouseDown={(e) => startInteraction(field.id, 'resize', e, 'sw')}
-                                className="absolute -bottom-1 -left-1 h-3 w-3 bg-blue-600 rounded-full cursor-nesw-resize border-2 border-white shadow-sm z-40"
+                                className="absolute -bottom-1 -left-1 h-3 w-3 bg-brand rounded-full cursor-nesw-resize border-2 border-white z-40"
                             />
                         </>
                     )}
 
                     {/* Delete button */}
-                    <button 
+                    <button
+                        type="button"
+                        aria-label="Remove field"
+                        title="Remove field"
                         onClick={(e) => {
                             if (!canEditField(field)) return;
                             onFieldRemove(field.id, e);
                         }}
                         className={cn(
-                            "absolute -top-3 -right-3 h-6 w-6 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg transition-all",
-                            selectedFieldId === field.id && canEditField(field) ? "opacity-100 scale-100" : "opacity-0 scale-50"
+                            "absolute -top-3 -right-3 z-40 h-6 w-6 bg-danger text-white rounded-full flex items-center justify-center shadow-[0_4px_12px_-4px_rgba(29,29,39,0.45)] transition-all",
+                            selectedFieldId === field.id && canEditField(field) ? "opacity-100 scale-100" : "pointer-events-none opacity-0 scale-50"
                         )}
                     >
                         <Trash2 className="h-3 w-3" />
@@ -532,13 +548,35 @@ PdfPage.displayName = "PdfPage";
 const Tooltip = ({ children, content }: { children: React.ReactNode, content: string }) => (
     <div className="group relative flex items-center">
         {children}
-        <div className="absolute left-full ml-2 px-2 py-1 bg-zinc-800 text-white text-[10px] font-bold rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-50 shadow-xl border border-zinc-700">
+        <div
+            aria-hidden
+            className="pointer-events-none absolute left-full z-50 ml-2.5 whitespace-nowrap rounded-lg bg-night px-2.5 py-1.5 text-xs font-medium leading-4 text-white opacity-0 shadow-[0_8px_24px_-8px_rgba(11,11,13,0.5)] transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100"
+        >
             {content}
         </div>
     </div>
 );
 
-export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSaved, onClose, guestToken, onGuestSubmitted }: PdfEditorProps) {
+/** The placement tools in the left rail, in order. */
+const PLACE_TOOLS: { id: Tool; label: string; hint: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: 'text', label: 'Text', hint: 'Click the page to add a text box', icon: TypeIcon },
+    { id: 'signature', label: 'Signature', hint: 'Click where your signature goes', icon: SignatureIcon },
+    { id: 'date', label: 'Date', hint: "Click the page to add today's date", icon: Calendar },
+    { id: 'checkbox', label: 'Checkbox', hint: 'Click the page to add a checkbox', icon: CheckSquare },
+    { id: 'initials', label: 'Initials', hint: 'Click where your initials go', icon: CaseSensitive },
+    { id: 'drawing', label: 'Draw', hint: 'Draw on the page. Each stroke is added as a drawing', icon: Pencil },
+];
+
+const railButton = (active: boolean) =>
+    cn(
+        "relative flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15",
+        active ? "bg-brand-50 text-brand" : "text-ink-3 hover:bg-soft hover:text-ink"
+    );
+
+const darkButton =
+    "flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 disabled:opacity-30";
+
+export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSaved, onClose, guestToken, onGuestSubmitted, title, subtitle }: PdfEditorProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lastSavedFieldsRef = useRef<string>(JSON.stringify(initialFields || []));
@@ -559,6 +597,7 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
     const [isAutofilling, setIsAutofilling] = useState(false);
     const [showSignatureModal, setShowSignatureModal] = useState(false);
     const [isLoaded, setIsLoaded] = useState(false);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [activeTool, setActiveTool] = useState<Tool>('hand');
     const [watermark, setWatermark] = useState<'DRAFT' | 'CONFIDENTIAL' | null>(null);
     const [autoSaveState, setAutoSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -595,6 +634,7 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                 setIsLoaded(true);
             } catch (error) {
                 console.error("Error loading PDF:", error);
+                setLoadFailed(true);
                 toast.error("Could not render PDF.");
             }
         };
@@ -1109,281 +1149,367 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
         }
     };
 
+    const activePlaceTool = PLACE_TOOLS.find((t) => t.id === activeTool);
+    const showTextToolbar = !!selectedField && selectedField.type === 'text' && canEditField(selectedField);
+    const savedTime = lastAutoSavedAt ? lastAutoSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
+    const pagesLabel = numPages ? `${numPages} ${numPages === 1 ? 'page' : 'pages'}` : null;
+    const watermarkLabel = watermark === 'DRAFT' ? 'Draft' : watermark === 'CONFIDENTIAL' ? 'Confidential' : null;
+    const isInitialsField = selectedField?.type === 'initials';
+
     return (
-        <div className="fixed inset-0 z-50 bg-zinc-100 flex flex-col overflow-hidden font-sans">
-            {/* Pro Header */}
-            <div className="h-16 flex items-center justify-between px-6 bg-white border-b border-zinc-100 shrink-0 shadow-sm">
-                <div className="flex items-center gap-4">
-                    <button onClick={onClose} className="p-2 hover:bg-zinc-50 rounded-full text-zinc-400 hover:text-zinc-900 transition-colors">
-                        <ChevronLeft className="h-5 w-5" />
-                    </button>
-                    <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-2 py-1 rounded">DocSign Pro</span>
-                    <span
-                        className={cn(
-                            "text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded",
-                            autoSaveState === 'saving' && "text-amber-600 bg-amber-50",
-                            autoSaveState === 'saved' && "text-emerald-600 bg-emerald-50",
-                            autoSaveState === 'error' && "text-red-600 bg-red-50",
-                            autoSaveState === 'idle' && "text-zinc-500 bg-zinc-50"
-                        )}
-                    >
-                        {autoSaveState === 'saving' && 'Auto-saving...'}
-                        {autoSaveState === 'saved' && `Auto-saved${lastAutoSavedAt ? ` ${lastAutoSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`}
-                        {autoSaveState === 'error' && 'Auto-save failed'}
-                        {autoSaveState === 'idle' && 'Auto-save ready'}
-                    </span>
-                </div>
-
-                {/* Floating Properties Toolbar */}
-                {selectedField && selectedField.type === 'text' && canEditField(selectedField) && (
-                    <div className="flex items-center gap-1 bg-zinc-800 p-1.5 rounded-2xl border border-zinc-700 shadow-2xl">
-                        <div className="flex items-center gap-2 px-3 border-r border-zinc-700">
-                            <TypeIcon className="h-3.5 w-3.5 text-zinc-500" />
-                            <select 
-                                value={selectedField.fontSize}
-                                onChange={(e) => updateField(selectedField.id, { fontSize: Number(e.target.value) })}
-                                className="bg-transparent text-[11px] font-bold text-white outline-none"
-                            >
-                                {[8, 10, 12, 14, 16, 18, 20, 24, 32].map(s => <option key={s} value={s}>{s}px</option>)}
-                            </select>
-                        </div>
-
-                        <div className="flex items-center gap-1 px-1 border-r border-zinc-700">
-                            <button 
-                                onClick={() => updateField(selectedField.id, { isBold: !selectedField.isBold })}
-                                className={cn("p-2 rounded-lg transition-colors", selectedField.isBold ? "bg-blue-600 text-white" : "text-zinc-400 hover:bg-zinc-700")}
-                            >
-                                <Bold className="h-3.5 w-3.5" />
-                            </button>
-                            <button 
-                                onClick={() => updateField(selectedField.id, { isItalic: !selectedField.isItalic })}
-                                className={cn("p-2 rounded-lg transition-colors", selectedField.isItalic ? "bg-blue-600 text-white" : "text-zinc-400 hover:bg-zinc-700")}
-                            >
-                                <Italic className="h-3.5 w-3.5" />
-                            </button>
-                        </div>
-
-                        <div className="flex items-center gap-2 px-3 border-r border-zinc-700">
-                            <select 
-                                value={selectedField.fontFamily}
-                                onChange={(e) => updateField(selectedField.id, { fontFamily: e.target.value })}
-                                className="bg-transparent text-[11px] font-bold text-white outline-none max-w-[100px]"
-                            >
-                                <optgroup label="Standard" className="bg-zinc-800">
-                                    <option value="Helvetica">Helvetica (Sans)</option>
-                                    <option value="Times-Roman">Times New Roman (Serif)</option>
-                                    <option value="Courier">Courier (Mono)</option>
-                                </optgroup>
-                                {Object.entries(
-                                    ADDITIONAL_FONTS.reduce((acc, font) => {
-                                        if (!acc[font.category]) acc[font.category] = [];
-                                        acc[font.category].push(font);
-                                        return acc;
-                                    }, {} as Record<string, FontConfig[]>)
-                                ).map(([category, categoryFonts]) => (
-                                    <optgroup key={category} label={category} className="bg-zinc-800 text-zinc-400">
-                                        {categoryFonts.map(f => (
-                                            <option key={f.id} value={f.id} className="text-white">{f.name}</option>
-                                        ))}
-                                    </optgroup>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="flex items-center gap-2 px-3">
-                            <Palette className="h-3.5 w-3.5 text-zinc-500" />
-                            <input 
-                                type="color" 
-                                value={selectedField.color}
-                                onChange={(e) => updateField(selectedField.id, { color: e.target.value })}
-                                className="w-5 h-5 rounded-md cursor-pointer bg-transparent border-none"
-                            />
-                        </div>
-                    </div>
-                )}
-
-                <div className="flex items-center gap-3">
-                <div className="flex items-center gap-3">
-                    <button 
-                        onClick={handleAutofill} 
-                        className="h-10 px-4 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 text-[10px] font-black uppercase tracking-widest flex items-center gap-2 hover:bg-emerald-100 transition-all"
-                    >
-                        <Sparkles className="h-3.5 w-3.5 fill-emerald-600/20" /> AI Magic
-                    </button>
+        <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-canvas font-sans">
+            {/* Top bar */}
+            <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-line bg-white px-3 sm:gap-3 sm:px-5">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                     <button
-                        onClick={downloadDocument}
-                        disabled={isDownloading}
-                        className="h-10 px-5 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-700 text-[10px] font-black uppercase tracking-widest flex items-center gap-2 hover:bg-zinc-100 transition-all"
+                        type="button"
+                        onClick={onClose}
+                        aria-label={guestToken ? "Back" : "Back to documents"}
+                        title="Back"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line text-ink-2 transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
                     >
-                        {isDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download
+                        <ChevronLeft className="h-4 w-4" />
                     </button>
-                    <button 
-                        onClick={() => saveDocument(true, false)}
-                        disabled={isSaving}
-                        className="h-10 px-6 rounded-xl bg-zinc-900 text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 hover:bg-black transition-all active:scale-95 shadow-xl shadow-zinc-900/10"
-                    >
-                        {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} Save
-                    </button>
-                    {guestToken && (
-                        <button
-                            onClick={() => saveDocument(true, false, true)}
-                            disabled={isSaving}
-                            className="h-10 px-6 rounded-xl bg-blue-600 text-white text-[10px] font-black uppercase tracking-widest flex items-center gap-2 hover:bg-blue-700 transition-all active:scale-95 shadow-xl shadow-blue-600/20"
-                        >
-                            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldAlert className="h-4 w-4" />} Submit
-                        </button>
+                    <div className="hidden min-w-0 sm:block">
+                        <p className="truncate text-[15px] font-semibold leading-5 text-ink">{title || "Fill & sign"}</p>
+                        <p className="truncate text-xs leading-4 text-ink-3">{subtitle || pagesLabel || (loadFailed ? "The PDF didn't load" : "Loading document…")}</p>
+                    </div>
+                    <div role="status" aria-live="polite" className="shrink-0">
+                        {autoSaveState === 'saving' && (
+                            <Chip tone="amber" dot>
+                                <span className="sr-only sm:not-sr-only">Saving…</span>
+                            </Chip>
+                        )}
+                        {autoSaveState === 'saved' && (
+                            <Chip tone="green" icon={Check}>
+                                <span className="sr-only sm:not-sr-only">{savedTime ? `Saved ${savedTime}` : 'Saved'}</span>
+                            </Chip>
+                        )}
+                        {autoSaveState === 'error' && (
+                            <Chip tone="red" icon={CloudOff}>
+                                <span className="sr-only sm:not-sr-only">Couldn&apos;t save</span>
+                            </Chip>
+                        )}
+                        {autoSaveState === 'idle' && (
+                            <Chip tone="gray" icon={Cloud}>
+                                <span className="sr-only sm:not-sr-only">Autosave on</span>
+                            </Chip>
+                        )}
+                    </div>
+                    {watermarkLabel && (
+                        <Chip tone="amber" icon={Stamp} className="hidden xl:inline-flex">
+                            {watermarkLabel} watermark
+                        </Chip>
                     )}
                 </div>
+
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    {/* AI fill needs an account (a guest's 401 would bounce them to /login) */}
+                    {!guestToken && (
+                        <Button
+                            size="sm"
+                            icon={Sparkles}
+                            onClick={handleAutofill}
+                            loading={isAutofilling}
+                            aria-label="Fill with AI"
+                            title="Fill with AI"
+                            className="[&>svg]:text-brand"
+                        >
+                            <span className="hidden md:inline">Fill with AI</span>
+                        </Button>
+                    )}
+                    <Button
+                        size="sm"
+                        icon={Download}
+                        onClick={downloadDocument}
+                        loading={isDownloading}
+                        aria-label="Download"
+                        title="Download"
+                    >
+                        <span className="hidden md:inline">Download</span>
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant={guestToken ? "secondary" : "primary"}
+                        icon={Save}
+                        onClick={() => saveDocument(true, false)}
+                        loading={isSaving}
+                        aria-label={guestToken ? "Save draft" : "Save"}
+                        title={guestToken ? "Save draft" : "Save"}
+                    >
+                        <span className={guestToken ? "hidden md:inline" : "hidden sm:inline"}>{guestToken ? "Save draft" : "Save"}</span>
+                    </Button>
+                    {guestToken && (
+                        <Button
+                            size="sm"
+                            variant="primary"
+                            icon={Send}
+                            onClick={() => saveDocument(true, false, true)}
+                            loading={isSaving}
+                        >
+                            Submit
+                        </Button>
+                    )}
                 </div>
-            </div>
+            </header>
 
-            {/* Main Editor Area */}
-            <div className="flex-1 flex overflow-hidden">
-                {/* Visual Toolbar (Left) */}
-                <div className="w-16 flex flex-col items-center py-6 gap-4 bg-zinc-50 border-r border-zinc-100 shrink-0">
-                    <Tooltip content="Hand Tool">
-                        <button 
+            {/* Main editor area */}
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+                {/* Tool rail */}
+                <nav aria-label="Tools" className="flex w-14 shrink-0 flex-col items-center gap-1.5 border-r border-line bg-white py-4 sm:w-16">
+                    <Tooltip content="Select and move">
+                        <button
+                            type="button"
                             onClick={() => setActiveTool('hand')}
-                            className={cn("p-3 rounded-xl transition-all", activeTool === 'hand' ? "bg-white text-blue-600 shadow-xl shadow-blue-600/5 border border-zinc-200" : "text-zinc-400 hover:text-zinc-600 hover:bg-white")}
+                            aria-label="Select and move"
+                            aria-pressed={activeTool === 'hand'}
+                            className={railButton(activeTool === 'hand')}
                         >
-                            <MousePointer2 className="h-5 w-5" />
-                        </button>
-                    </Tooltip>
-                    
-                    <div className="w-8 h-px bg-zinc-200/50 my-2" />
-
-                    <Tooltip content="Add Text">
-                        <button 
-                            onClick={() => setActiveTool('text')}
-                            className={cn("p-3 rounded-xl transition-all", activeTool === 'text' ? "bg-white text-blue-600 shadow-xl shadow-blue-600/5 border border-zinc-200" : "text-zinc-400 hover:text-zinc-600 hover:bg-white")}
-                        >
-                            <TypeIcon className="h-5 w-5" />
+                            <MousePointer2 className="h-[18px] w-[18px]" />
                         </button>
                     </Tooltip>
 
-                    <Tooltip content="Add Signature">
-                        <button 
-                            onClick={() => setActiveTool('signature')}
-                            className={cn("p-3 rounded-xl transition-all", activeTool === 'signature' ? "bg-white text-blue-600 shadow-xl shadow-blue-600/5 border border-zinc-200" : "text-zinc-400 hover:text-zinc-600 hover:bg-white")}
-                        >
-                            <SignatureIcon className="h-5 w-5" />
-                        </button>
-                    </Tooltip>
+                    <span aria-hidden className="my-1.5 h-px w-8 bg-line" />
 
-                    <Tooltip content="Add Date">
-                        <button 
-                            onClick={() => setActiveTool('date')}
-                            className={cn("p-3 rounded-xl transition-all", activeTool === 'date' ? "bg-white text-blue-600 shadow-xl shadow-blue-600/5 border border-zinc-200" : "text-zinc-400 hover:text-zinc-600 hover:bg-white")}
-                        >
-                            <Calendar className="h-5 w-5" />
-                        </button>
-                    </Tooltip>
+                    {PLACE_TOOLS.map((tool) => {
+                        const label = tool.id === 'drawing' ? 'Draw' : `Add ${tool.label.toLowerCase()}`;
+                        return (
+                            <Tooltip key={tool.id} content={label}>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTool(tool.id)}
+                                    aria-label={label}
+                                    aria-pressed={activeTool === tool.id}
+                                    className={railButton(activeTool === tool.id)}
+                                >
+                                    <tool.icon className="h-[18px] w-[18px]" />
+                                </button>
+                            </Tooltip>
+                        );
+                    })}
 
-                    <Tooltip content="Add Checkbox">
-                        <button 
-                            onClick={() => setActiveTool('checkbox')}
-                            className={cn("p-3 rounded-xl transition-all", activeTool === 'checkbox' ? "bg-white text-blue-600 shadow-xl shadow-blue-600/5 border border-zinc-200" : "text-zinc-400 hover:text-zinc-600 hover:bg-white")}
-                        >
-                            <CheckSquare className="h-5 w-5" />
-                        </button>
-                    </Tooltip>
-
-                    <Tooltip content="Add Initials">
-                        <button 
-                            onClick={() => setActiveTool('initials')}
-                            className={cn("p-3 rounded-xl transition-all", activeTool === 'initials' ? "bg-white text-blue-600 shadow-xl shadow-blue-600/5 border border-zinc-200" : "text-zinc-400 hover:text-zinc-600 hover:bg-white")}
-                        >
-                            <Layout className="h-5 w-5" />
-                        </button>
-                    </Tooltip>
-
-                    <Tooltip content="Drawing/Ink">
-                        <button 
-                            onClick={() => setActiveTool('drawing')}
-                            className={cn("p-3 rounded-xl transition-all", activeTool === 'drawing' ? "bg-white text-blue-600 shadow-xl shadow-blue-600/5 border border-zinc-200" : "text-zinc-400 hover:text-zinc-600 hover:bg-white")}
-                        >
-                            <Pencil className="h-5 w-5" />
-                        </button>
-                    </Tooltip>
-
-                    <div className="mt-auto flex flex-col gap-4">
-                        <Tooltip content="Watermark">
-                            <button 
+                    <div className="mt-auto flex flex-col items-center gap-1.5">
+                        <Tooltip content={`Watermark: ${watermarkLabel ?? 'off'}`}>
+                            <button
+                                type="button"
                                 onClick={() => {
                                     if (!watermark) setWatermark('DRAFT');
                                     else if (watermark === 'DRAFT') setWatermark('CONFIDENTIAL');
                                     else setWatermark(null);
                                 }}
-                                className={cn(
-                                    "p-3 rounded-xl transition-all flex flex-col items-center gap-1 overflow-hidden",
-                                    watermark ? "bg-amber-50 text-amber-600 ring-1 ring-amber-100 shadow-sm" : "text-zinc-400 hover:text-zinc-600 hover:bg-white"
-                                )}
+                                aria-label={`Watermark: ${watermarkLabel ?? 'off'}`}
+                                className={cn(railButton(false), watermark && "bg-warn-bg text-warn hover:bg-warn-bg hover:text-warn")}
                             >
-                                <ShieldAlert className="h-4 w-4" />
-                                {watermark && <span className="text-[6px] font-black uppercase tracking-tighter leading-none mt-1">{watermark}</span>}
+                                <Stamp className="h-[18px] w-[18px]" />
+                                {watermark && <span aria-hidden className="absolute right-1 top-1 h-2 w-2 rounded-full border-2 border-warn-bg bg-warn" />}
                             </button>
                         </Tooltip>
 
-                        <div className="w-8 h-px bg-zinc-200/50 my-2" />
+                        <span aria-hidden className="my-1.5 h-px w-8 bg-line" />
 
-                        <button onClick={() => setScale(s => Math.min(s + 0.1, 3))} className="p-3 text-zinc-400 hover:text-zinc-900 transition-all">
-                            <ZoomIn className="h-5 w-5" />
-                        </button>
-                        <button onClick={() => setScale(s => Math.max(s - 0.1, 0.5))} className="p-3 text-zinc-400 hover:text-zinc-900 transition-all">
-                            <ZoomOut className="h-5 w-5" />
-                        </button>
+                        <Tooltip content="Zoom in">
+                            <button type="button" onClick={() => setScale(s => Math.min(s + 0.1, 3))} aria-label="Zoom in" className={railButton(false)}>
+                                <ZoomIn className="h-[18px] w-[18px]" />
+                            </button>
+                        </Tooltip>
+                        <Tooltip content="Zoom out">
+                            <button type="button" onClick={() => setScale(s => Math.max(s - 0.1, 0.5))} aria-label="Zoom out" className={railButton(false)}>
+                                <ZoomOut className="h-[18px] w-[18px]" />
+                            </button>
+                        </Tooltip>
                     </div>
-                </div>
+                </nav>
 
-                <div className="flex-1 bg-zinc-100 overflow-auto p-12 scroll-smooth custom-scrollbar" ref={containerRef}>
-                    <div className="flex flex-col items-center min-w-max">
-                        {Array.from({ length: numPages }, (_, i) => i + 1).map(pageNum => (
-                            <PdfPage
-                                key={pageNum}
-                                pdf={pdf}
-                                pageNumber={pageNum}
-                                scale={scale}
-                                fields={fields.filter(f => f.page === pageNum)}
-                                selectedFieldId={selectedFieldId}
-                                onFieldClick={setSelectedFieldId}
-                                onFieldRemove={(id, e) => {
-                                    e?.stopPropagation();
-                                    setFields(prev => {
-                                        const target = prev.find((f) => f.id === id);
-                                        if (!canEditField(target)) return prev;
-                                        return prev.filter(f => f.id !== id);
-                                    });
-                                    markDirty();
-                                }}
-                                onFieldUpdate={updateField}
-                                onFieldPageMove={handleFieldPageMove}
-                                onCanvasClick={handleCanvasClick}
-                                onOpenSignature={(id) => { setSelectedFieldId(id); setShowSignatureModal(true); }}
-                                activeTool={activeTool}
-                                canEditField={canEditField}
-                            />
-                        ))}
+                <div className="relative min-w-0 flex-1">
+                    <div className="absolute inset-0 overflow-auto scroll-smooth bg-soft px-6 pb-28 pt-10 sm:px-14 custom-scrollbar" ref={containerRef}>
+                        <div className="flex flex-col items-center min-w-max">
+                            {Array.from({ length: numPages }, (_, i) => i + 1).map(pageNum => (
+                                <PdfPage
+                                    key={pageNum}
+                                    pdf={pdf}
+                                    pageNumber={pageNum}
+                                    scale={scale}
+                                    fields={fields.filter(f => f.page === pageNum)}
+                                    selectedFieldId={selectedFieldId}
+                                    onFieldClick={setSelectedFieldId}
+                                    onFieldRemove={(id, e) => {
+                                        e?.stopPropagation();
+                                        setFields(prev => {
+                                            const target = prev.find((f) => f.id === id);
+                                            if (!canEditField(target)) return prev;
+                                            return prev.filter(f => f.id !== id);
+                                        });
+                                        markDirty();
+                                    }}
+                                    onFieldUpdate={updateField}
+                                    onFieldPageMove={handleFieldPageMove}
+                                    onCanvasClick={handleCanvasClick}
+                                    onOpenSignature={(id) => { setSelectedFieldId(id); setShowSignatureModal(true); }}
+                                    activeTool={activeTool}
+                                    canEditField={canEditField}
+                                />
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Loading and error states */}
+                    {!isLoaded && (
+                        <div className="absolute inset-0 flex items-center justify-center p-6">
+                            {loadFailed ? (
+                                <div className="flex max-w-sm flex-col items-center rounded-2xl border border-line bg-white px-8 py-8 text-center">
+                                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-danger-bg text-danger">
+                                        <FileWarning className="h-5 w-5" />
+                                    </span>
+                                    <div className="mt-3.5 text-[15px] font-semibold text-ink">Couldn&apos;t open this PDF</div>
+                                    <p className="mt-1.5 text-[13px] leading-5 text-ink-3">The file didn&apos;t load. Go back and try opening it again.</p>
+                                    {onClose && (
+                                        <Button className="mt-4" icon={ChevronLeft} onClick={onClose}>
+                                            Go back
+                                        </Button>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="flex flex-col items-center">
+                                    <Loader2 className="h-6 w-6 animate-spin text-brand" />
+                                    <p className="mt-3 text-sm font-medium text-ink-2">Loading document…</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Floating: text formatting and the active tool's hint */}
+                    <div className="pointer-events-none absolute inset-x-0 top-3 z-40 flex flex-col items-center gap-2 px-3">
+                        {showTextToolbar && selectedField && (
+                            <div
+                                role="toolbar"
+                                aria-label="Text formatting"
+                                className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl bg-night p-1.5 shadow-[0_8px_24px_-8px_rgba(11,11,13,0.5)]"
+                            >
+                                <label className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg pl-2 pr-1 text-white/60 transition-colors hover:bg-white/10">
+                                    <TypeIcon className="h-3.5 w-3.5" />
+                                    <span className="sr-only">Font size</span>
+                                    <select
+                                        value={selectedField.fontSize}
+                                        onChange={(e) => updateField(selectedField.id, { fontSize: Number(e.target.value) })}
+                                        className="cursor-pointer bg-transparent font-mono text-xs font-medium text-white outline-none"
+                                    >
+                                        {[8, 10, 12, 14, 16, 18, 20, 24, 32].map(s => <option key={s} value={s} className="bg-night text-white">{s}px</option>)}
+                                    </select>
+                                </label>
+
+                                <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-white/15" />
+
+                                <button
+                                    type="button"
+                                    onClick={() => updateField(selectedField.id, { isBold: !selectedField.isBold })}
+                                    aria-label="Bold"
+                                    aria-pressed={selectedField.isBold}
+                                    title="Bold"
+                                    className={cn(darkButton, "shrink-0", selectedField.isBold && "bg-brand text-white hover:bg-brand")}
+                                >
+                                    <Bold className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => updateField(selectedField.id, { isItalic: !selectedField.isItalic })}
+                                    aria-label="Italic"
+                                    aria-pressed={selectedField.isItalic}
+                                    title="Italic"
+                                    className={cn(darkButton, "shrink-0", selectedField.isItalic && "bg-brand text-white hover:bg-brand")}
+                                >
+                                    <Italic className="h-3.5 w-3.5" />
+                                </button>
+
+                                <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-white/15" />
+
+                                <label className="flex h-8 shrink-0 cursor-pointer items-center rounded-lg px-2 transition-colors hover:bg-white/10">
+                                    <span className="sr-only">Font</span>
+                                    <select
+                                        value={selectedField.fontFamily}
+                                        onChange={(e) => updateField(selectedField.id, { fontFamily: e.target.value })}
+                                        className="max-w-[150px] cursor-pointer bg-transparent text-[13px] font-medium text-white outline-none"
+                                    >
+                                        <optgroup label="Standard" className="bg-night text-white/60">
+                                            <option value="Helvetica" className="text-white">Helvetica (Sans)</option>
+                                            <option value="Times-Roman" className="text-white">Times New Roman (Serif)</option>
+                                            <option value="Courier" className="text-white">Courier (Mono)</option>
+                                        </optgroup>
+                                        {Object.entries(
+                                            ADDITIONAL_FONTS.reduce((acc, font) => {
+                                                if (!acc[font.category]) acc[font.category] = [];
+                                                acc[font.category].push(font);
+                                                return acc;
+                                            }, {} as Record<string, FontConfig[]>)
+                                        ).map(([category, categoryFonts]) => (
+                                            <optgroup key={category} label={category} className="bg-night text-white/60">
+                                                {categoryFonts.map(f => (
+                                                    <option key={f.id} value={f.id} className="text-white">{f.name}</option>
+                                                ))}
+                                            </optgroup>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <span aria-hidden className="mx-0.5 h-5 w-px shrink-0 bg-white/15" />
+
+                                <label className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-white/60 transition-colors hover:bg-white/10" title="Text colour">
+                                    <Palette className="h-3.5 w-3.5" />
+                                    <span className="sr-only">Text colour</span>
+                                    <input
+                                        type="color"
+                                        value={selectedField.color}
+                                        onChange={(e) => updateField(selectedField.id, { color: e.target.value })}
+                                        className="h-5 w-5 cursor-pointer rounded-md border-none bg-transparent"
+                                    />
+                                </label>
+                            </div>
+                        )}
+
+                        {activePlaceTool && (
+                            <div
+                                role="status"
+                                className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-line bg-white py-1 pl-3.5 pr-1 text-[13px] leading-[18px] text-ink-2 shadow-[0_8px_24px_-12px_rgba(29,29,39,0.3)]"
+                            >
+                                <activePlaceTool.icon className="h-3.5 w-3.5 shrink-0 text-brand" />
+                                <span className="truncate">{activePlaceTool.hint}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTool('hand')}
+                                    className="shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-3 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Floating: zoom and page count */}
+                    <div className={cn("absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-night p-1.5 shadow-[0_8px_24px_-8px_rgba(11,11,13,0.5)]", !isLoaded && "hidden")}>
+                        <button type="button" onClick={() => setScale(s => Math.max(0.2, s - 0.2))} aria-label="Zoom out" title="Zoom out" className={darkButton}>
+                            <ZoomOut className="h-4 w-4" />
+                        </button>
+                        <span className="min-w-12 text-center font-mono text-xs font-medium text-white">
+                            {Math.round(scale * 100)}%
+                        </span>
+                        <button type="button" onClick={() => setScale(s => Math.min(4, s + 0.2))} aria-label="Zoom in" title="Zoom in" className={darkButton}>
+                            <ZoomIn className="h-4 w-4" />
+                        </button>
+                        <span aria-hidden className="mx-0.5 h-5 w-px bg-white/15" />
+                        <span className="flex items-center gap-1.5 whitespace-nowrap px-2 text-[13px] text-white/70">
+                            <Files className="h-3.5 w-3.5" />
+                            {numPages} {numPages === 1 ? 'page' : 'pages'}
+                        </span>
                     </div>
                 </div>
             </div>
 
-            <div className="h-14 bg-white border-t border-zinc-100 flex items-center justify-between px-8 shrink-0 z-50">
-                <div className="flex items-center gap-4 bg-zinc-50 rounded-xl px-2 py-1 border border-zinc-100">
-                    <button onClick={() => setScale(s => Math.max(0.2, s - 0.2)) } className="p-2 text-zinc-400 hover:text-zinc-900 transition-colors"><ZoomOut className="h-4 w-4" /></button>
-                    <span className="text-[10px] font-black text-zinc-800 min-w-[32px] text-center">{Math.round(scale * 100)}%</span>
-                    <button onClick={() => setScale(s => Math.min(4, s + 0.2)) } className="p-2 text-zinc-400 hover:text-zinc-900 transition-colors"><ZoomIn className="h-4 w-4" /></button>
-                </div>
-                <div className="text-[10px] font-black text-zinc-400 uppercase tracking-widest flex items-center gap-2">
-                    <Layout className="h-3 w-3" />
-                    {numPages} {numPages === 1 ? 'Page' : 'Pages'}
-                </div>
-            </div>
-
-            <SignatureModal 
+            <SignatureModal
                 isOpen={showSignatureModal}
                 onClose={() => setShowSignatureModal(false)}
                 onSave={handleSignatureSave}
-                title={selectedField?.type === 'initials' ? 'Adopt your Initials' : 'Adopt your Signature'}
+                title={isInitialsField ? 'Add your initials' : 'Add your signature'}
+                confirmLabel={isInitialsField ? 'Use initials' : 'Use signature'}
+                guest={Boolean(guestToken)}
             />
         </div>
     );

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
     Search,
@@ -9,41 +9,37 @@ import {
     MoreVertical,
     ExternalLink,
     MapPin,
-    Building2,
     Loader2,
     X,
-    Link2,
-    Briefcase,
-    Globe,
     Pencil,
     Trash2,
     FileText,
     Banknote,
     Bell,
-    LayoutList,
-    Columns3,
+    ChevronDown,
+    Briefcase,
+    Check,
 } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import api from "@/app/lib/api";
 import { cn } from "@/app/lib/utils";
 import { toast } from "sonner";
 import { useJobStore, type JobApplication } from "@/app/store/jobStore";
 import KanbanBoard from "@/components/dashboard/KanbanBoard";
 import { RichText } from "@/app/lib/richText";
+import { nextStep } from "@/app/lib/jobs";
+import {
+    Button,
+    Chip,
+    CompanyMark,
+    EmptyState,
+    PageHead,
+    Segmented,
+    StageChip,
+    inputClass,
+    stageLabel,
+} from "@/components/dashboard/ui";
 
-const statusColors: Record<JobApplication['status'], string> = {
-    tracking: "bg-zinc-100 text-zinc-500",
-    applied: "bg-blue-50 text-blue-600",
-    interview: "bg-amber-50 text-amber-600",
-    rejected: "bg-red-50 text-red-500",
-    offer: "bg-emerald-50 text-emerald-600",
-};
-
-const DEFAULT_STATUS_COLOR = "bg-zinc-100 text-zinc-500";
-
-function statusClass(status: string | null | undefined) {
-    return statusColors[(status as JobApplication['status'])] ?? DEFAULT_STATUS_COLOR;
-}
+const STAGES: JobApplication["status"][] = ["tracking", "applied", "interview", "offer", "rejected"];
 
 const emptyForm = {
     title: "",
@@ -53,82 +49,70 @@ const emptyForm = {
     salary: "",
     type: "Full-time",
     is_remote: false,
-    status: "applied" as JobApplication['status'],
+    status: "applied" as JobApplication["status"],
     follow_up_date: "",
     follow_up_note: "",
 };
 
-function FollowUpBadge({ date }: { date: string }) {
-    if (!date) return null;
-    const followUp = new Date(date);
-    if (isNaN(followUp.getTime())) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    followUp.setHours(0, 0, 0, 0);
-    const diff = Math.round((followUp.getTime() - today.getTime()) / 86400000);
+type SortKey = "recent" | "match" | "company";
+const sortLabels: Record<SortKey, string> = { recent: "Most recent", match: "Best match", company: "Company A–Z" };
 
-    const label =
-        diff === 0 ? "Follow up today" :
-        diff === 1 ? "Follow up tomorrow" :
-        diff < 0 ? `Follow up ${Math.abs(diff)}d overdue` :
-        `Follow up in ${diff}d`;
-
-    const color =
-        diff <= 0 ? "bg-red-50 text-red-500 border-red-100" :
-        diff <= 2 ? "bg-amber-50 text-amber-600 border-amber-100" :
-        "bg-blue-50 text-blue-500 border-blue-100";
-
+function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
     return (
-        <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[9px] font-black uppercase tracking-wide", color)}>
-            <Bell className="h-2.5 w-2.5" />
-            {label}
-        </span>
+        <label className="block space-y-1.5">
+            <span className="text-[13px] font-medium text-ink-2">
+                {label}
+                {required && <span className="text-danger"> *</span>}
+            </span>
+            {children}
+        </label>
     );
 }
 
 export default function ApplicationsPage() {
-    const {
-        jobs, meta, isLoading, isLoadingMore,
-        search, statusFilter,
-        fetchJobs, loadMore, setSearch, setStatusFilter
-    } = useJobStore();
+    const { jobs, meta, stats, isLoading, isLoadingMore, search, statusFilter, fetchJobs, loadMore, setSearch, setStatusFilter } =
+        useJobStore();
 
-    const [viewMode, setViewMode] = useState<'list' | 'kanban'>('kanban');
+    const [viewMode, setViewMode] = useState<"list" | "board">("board");
+    const [sort, setSort] = useState<SortKey>("recent");
+    const [sortOpen, setSortOpen] = useState(false);
 
-    // Modal states
     const [showModal, setShowModal] = useState(false);
     const [editingJob, setEditingJob] = useState<JobApplication | null>(null);
     const [formData, setFormData] = useState({ ...emptyForm });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showFollowUpFields, setShowFollowUpFields] = useState(false);
 
-    // Dropdown state
     const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
     const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
-    const dropdownRef = useRef<HTMLDivElement>(null);
 
-    // Delete confirmation
     const [deletingJob, setDeletingJob] = useState<JobApplication | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const [showUrlField, setShowUrlField] = useState(false);
-
-    // Detail drawer
     const [viewingJob, setViewingJob] = useState<JobApplication | null>(null);
 
-    const observerTarget = useRef<HTMLTableRowElement>(null);
+    const observerTarget = useRef<HTMLDivElement>(null);
     const searchParams = useSearchParams();
     const router = useRouter();
     const handledViewIdRef = useRef<string | null>(null);
+    const handledNewRef = useRef(false);
 
     useEffect(() => {
-        const status = searchParams.get('status');
+        const status = searchParams.get("status");
         if (status) setStatusFilter(status);
     }, [searchParams, setStatusFilter]);
 
     useEffect(() => {
-        const viewId = searchParams.get('view');
-        if (!viewId || handledViewIdRef.current === viewId) return;
+        if (searchParams.get("new") === "true" && !handledNewRef.current) {
+            handledNewRef.current = true;
+            setFormData({ ...emptyForm });
+            setEditingJob(null);
+            setShowModal(true);
+        }
+    }, [searchParams]);
 
+    useEffect(() => {
+        const viewId = searchParams.get("view");
+        if (!viewId || handledViewIdRef.current === viewId) return;
         handledViewIdRef.current = viewId;
 
         const local = jobs.find((j) => String(j.id) === String(viewId));
@@ -145,40 +129,65 @@ export default function ApplicationsPage() {
             } catch (err: any) {
                 if (!cancelled) {
                     toast.error(err.response?.data?.message || "Could not load that application.");
-                    router.replace('/dashboard/applications');
+                    router.replace("/dashboard/applications");
                 }
             }
         })();
-
         return () => {
             cancelled = true;
         };
     }, [searchParams, jobs, router]);
 
     useEffect(() => {
-        const timeoutId = setTimeout(() => { fetchJobs(); }, 300);
+        const timeoutId = setTimeout(() => {
+            fetchJobs();
+        }, 300);
         return () => clearTimeout(timeoutId);
     }, [search, statusFilter, fetchJobs]);
 
     useEffect(() => {
+        const el = observerTarget.current;
         const observer = new IntersectionObserver(
-            entries => {
+            (entries) => {
                 if (entries[0].isIntersecting && meta?.has_more && !isLoadingMore) loadMore();
             },
-            { rootMargin: "100px", threshold: 0.1 }
+            { rootMargin: "200px", threshold: 0.1 }
         );
-        if (observerTarget.current) observer.observe(observerTarget.current);
-        return () => { if (observerTarget.current) observer.unobserve(observerTarget.current); };
+        if (el) observer.observe(el);
+        return () => {
+            if (el) observer.unobserve(el);
+        };
     }, [meta?.has_more, isLoadingMore, loadMore]);
+
+    const sortedJobs = useMemo(() => {
+        const list = [...(jobs ?? [])];
+        if (sort === "match") list.sort((a, b) => (b.cv_match_score ?? -1) - (a.cv_match_score ?? -1));
+        if (sort === "company") list.sort((a, b) => (a.company ?? "").localeCompare(b.company ?? ""));
+        return list;
+    }, [jobs, sort]);
+
+    const by = stats?.by_status ?? { applied: 0, tracking: 0, interview: 0, rejected: 0, offer: 0 };
+    const total = stats?.total ?? 0;
+    const boardColumns: JobApplication["status"][] =
+        statusFilter && statusFilter !== "all" ? [statusFilter as JobApplication["status"]] : ["tracking", "applied", "interview", "offer"];
 
     const resetForm = () => {
         setFormData({ ...emptyForm });
         setEditingJob(null);
-        setShowUrlField(false);
         setShowFollowUpFields(false);
     };
 
-    const openAddModal = () => { resetForm(); setShowModal(true); };
+    const openAddModal = (status: JobApplication["status"] = "applied") => {
+        resetForm();
+        setFormData({ ...emptyForm, status });
+        setShowModal(true);
+    };
+
+    const closeModal = () => {
+        setShowModal(false);
+        resetForm();
+        if (searchParams.get("new")) router.replace("/dashboard/applications");
+    };
 
     const openEditModal = (job: JobApplication) => {
         setEditingJob(job);
@@ -190,7 +199,7 @@ export default function ApplicationsPage() {
             salary: job?.salary ?? "",
             type: job?.type ?? "Full-time",
             is_remote: !!job?.is_remote,
-            status: (job?.status as JobApplication['status']) ?? 'applied',
+            status: (job?.status as JobApplication["status"]) ?? "applied",
             follow_up_date: job?.follow_up_date ?? "",
             follow_up_note: job?.follow_up_note ?? "",
         });
@@ -199,23 +208,32 @@ export default function ApplicationsPage() {
         setShowModal(true);
     };
 
-    const openDeleteConfirm = (job: JobApplication) => { setDeletingJob(job); setOpenDropdownId(null); };
-    const openDetailDrawer = (job: JobApplication) => { setViewingJob(job); setOpenDropdownId(null); };
+    const openDeleteConfirm = (job: JobApplication) => {
+        setDeletingJob(job);
+        setOpenDropdownId(null);
+    };
+    const openDetailDrawer = (job: JobApplication) => {
+        setViewingJob(job);
+        setOpenDropdownId(null);
+    };
 
     const closeDetailDrawer = () => {
         setViewingJob(null);
         handledViewIdRef.current = null;
-        if (searchParams.get('view')) {
+        if (searchParams.get("view")) {
             const params = new URLSearchParams(searchParams.toString());
-            params.delete('view');
+            params.delete("view");
             const qs = params.toString();
-            router.replace(qs ? `/dashboard/applications?${qs}` : '/dashboard/applications');
+            router.replace(qs ? `/dashboard/applications?${qs}` : "/dashboard/applications");
         }
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!formData.title || !formData.company) { toast.error("Please fill in the required fields."); return; }
+        if (!formData.title || !formData.company) {
+            toast.error("Add a job title and a company.");
+            return;
+        }
 
         let jobUrl = formData.url;
         if (jobUrl && !jobUrl.startsWith("http://") && !jobUrl.startsWith("https://")) jobUrl = "https://" + jobUrl;
@@ -237,13 +255,12 @@ export default function ApplicationsPage() {
 
             if (editingJob) {
                 await api.put(`/jobs/${editingJob.id}`, payload);
-                toast.success("Application updated successfully!");
+                toast.success("Job updated.");
             } else {
                 await api.post("/jobs", payload);
-                toast.success("Application added successfully!");
+                toast.success("Job added.");
             }
-            resetForm();
-            setShowModal(false);
+            closeModal();
             fetchJobs();
         } catch (err: any) {
             toast.error(err.response?.data?.message || "Something went wrong.");
@@ -261,443 +278,480 @@ export default function ApplicationsPage() {
             setDeletingJob(null);
             fetchJobs();
         } catch (err: any) {
-            toast.error(err.response?.data?.message || "Failed to delete application.");
+            toast.error(err.response?.data?.message || "Couldn’t delete that job.");
         } finally {
             setIsDeleting(false);
         }
     };
 
-    return (
-        <div className="space-y-8">
-            {/* Page Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                    <h1 className="text-3xl font-black tracking-tight text-brand-blue-black">My jobs</h1>
-                    <p className="mt-2 text-sm font-medium text-zinc-400">
-                        {meta ? `You have ${meta.total} jobs you are currently tracking.` : 'Loading your jobs...'}
-                    </p>
-                </div>
-                <div className="flex items-center gap-3">
-                    {/* View toggle */}
-                    <div className="flex items-center bg-zinc-100 rounded-xl p-1">
-                        <button
-                            onClick={() => setViewMode('list')}
-                            className={cn(
-                                "flex items-center gap-1.5 px-3 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
-                                viewMode === 'list' ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-400 hover:text-zinc-600"
-                            )}
-                        >
-                            <LayoutList className="h-3.5 w-3.5" />
-                            List
-                        </button>
-                        <button
-                            onClick={() => setViewMode('kanban')}
-                            className={cn(
-                                "flex items-center gap-1.5 px-3 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
-                                viewMode === 'kanban' ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-400 hover:text-zinc-600"
-                            )}
-                        >
-                            <Columns3 className="h-3.5 w-3.5" />
-                            Kanban
-                        </button>
-                    </div>
-                    <button className="btn-primary h-12 px-6" onClick={openAddModal}>
-                        <Plus className="h-4 w-4 shrink-0" />
-                        Add Job
-                    </button>
-                </div>
-            </div>
+    const filterPills: { key: string; label: string; count: number }[] = [
+        { key: "all", label: "All", count: total },
+        ...STAGES.map((s) => ({ key: s, label: stageLabel[s], count: by[s] })),
+    ];
 
-            {/* Filters & Search */}
-            <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-white border border-zinc-100 p-4 rounded-2xl">
-                <div className="relative w-full md:w-96">
-                    <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-300" />
+    return (
+        <div className="space-y-6">
+            <PageHead
+                title="My jobs"
+                subtitle={`${total} job${total === 1 ? "" : "s"} · ${by.interview} in interview · ${by.offer} offer${by.offer === 1 ? "" : "s"}`}
+                actions={
+                    <>
+                        <Segmented
+                            value={viewMode}
+                            onChange={setViewMode}
+                            options={[
+                                { value: "list", label: "List" },
+                                { value: "board", label: "Board" },
+                            ]}
+                        />
+                        <Button variant="primary" icon={Plus} onClick={() => openAddModal()}>
+                            Add job
+                        </Button>
+                    </>
+                }
+            />
+
+            {/* Filters */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                <div className="relative w-full lg:w-[300px]">
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
                     <input
                         type="text"
-                        placeholder="Search by company or role..."
+                        placeholder="Search by company or role"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="h-11 w-full rounded-xl bg-zinc-50 pl-11 pr-4 text-xs font-bold border border-transparent focus:border-zinc-200 focus:bg-white focus:outline-none transition-all placeholder:text-zinc-300"
+                        className={cn(inputClass, "h-10 pl-10")}
                     />
                 </div>
-                <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto no-scrollbar pb-1 md:pb-0">
-                    {["all", "tracking", "applied", "interview", "offer", "rejected"].map((status) => (
-                        <button
-                            key={status}
-                            onClick={() => setStatusFilter(status)}
-                            className={cn(
-                                "flex-shrink-0 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
-                                statusFilter === status
-                                    ? "bg-[#1C4ED8] text-white"
-                                    : "bg-zinc-50 text-zinc-400 hover:bg-zinc-100 hover:text-blue-600 hover:scale-105"
-                            )}
-                        >
-                            {status}
-                        </button>
-                    ))}
+                <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                    {filterPills.map((p) => {
+                        const active = (statusFilter || "all") === p.key;
+                        return (
+                            <button
+                                key={p.key}
+                                onClick={() => setStatusFilter(p.key)}
+                                className={cn(
+                                    "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-[13px] font-medium leading-[18px] transition-colors",
+                                    active ? "border-night bg-night text-white" : "border-line bg-white text-ink-2 hover:border-line-strong"
+                                )}
+                            >
+                                {p.label}
+                                <span className={cn("font-mono text-xs", active ? "text-[#C9C9D6]" : "text-ink-4")}>{p.count}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+                <div className="relative lg:ml-auto">
+                    <button
+                        onClick={() => setSortOpen((v) => !v)}
+                        className="flex h-[38px] items-center gap-1.5 rounded-[10px] border border-line bg-white px-3 text-[13px] font-medium text-ink-2 hover:border-line-strong"
+                    >
+                        {sortLabels[sort]}
+                        <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+                    {sortOpen && (
+                        <>
+                            <div className="fixed inset-0 z-10" onClick={() => setSortOpen(false)} />
+                            <div className="absolute right-0 z-20 mt-1.5 w-44 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-[0_16px_32px_-12px_rgba(29,29,39,0.18)]">
+                                {(Object.keys(sortLabels) as SortKey[]).map((k) => (
+                                    <button
+                                        key={k}
+                                        onClick={() => {
+                                            setSort(k);
+                                            setSortOpen(false);
+                                        }}
+                                        className="flex w-full items-center justify-between px-3 py-2 text-[13px] text-ink-2 hover:bg-soft hover:text-ink"
+                                    >
+                                        {sortLabels[k]}
+                                        {sort === k && <Check className="h-3.5 w-3.5 text-brand" />}
+                                    </button>
+                                ))}
+                            </div>
+                        </>
+                    )}
                 </div>
             </div>
 
-            {/* Kanban or List view */}
-            {viewMode === 'kanban' ? (
-                <KanbanBoard
-                    onEdit={openEditModal}
-                    onDelete={openDeleteConfirm}
-                    onView={openDetailDrawer}
-                />
+            {viewMode === "board" ? (
+                <>
+                    <KanbanBoard
+                        columns={boardColumns}
+                        counts={by}
+                        jobs={sortedJobs}
+                        onEdit={openEditModal}
+                        onDelete={openDeleteConfirm}
+                        onView={openDetailDrawer}
+                        onAdd={openAddModal}
+                    />
+                    {(statusFilter || "all") === "all" && by.rejected > 0 && (
+                        <p className="text-[13px] text-ink-4">
+                            {by.rejected} rejected job{by.rejected === 1 ? " is" : "s are"} hidden from the board.{" "}
+                            <button onClick={() => setStatusFilter("rejected")} className="font-medium text-brand hover:underline">
+                                Show rejected
+                            </button>
+                        </p>
+                    )}
+                </>
             ) : (
-                /* Applications Table */
-                <div className="bg-white border border-zinc-100 rounded-2xl overflow-hidden transition-all hover:border-blue-100/50">
+                <div className="overflow-hidden rounded-2xl border border-line bg-white">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
+                        <table className="w-full min-w-[760px] text-left">
                             <thead>
-                                <tr className="border-b border-zinc-50 bg-zinc-50/50">
-                                    <th className="px-8 py-5 text-[11px] font-black text-zinc-400 w-[200px] min-w-[200px]">Company & role</th>
-                                    <th className="px-8 py-5 text-[11px] font-black text-zinc-400">Location</th>
-                                    <th className="px-8 py-5 text-[11px] font-black text-zinc-400">Status</th>
-                                    <th className="px-8 py-5 text-[11px] font-black text-zinc-400">Follow-up</th>
-                                    <th className="px-8 py-5 text-[11px] font-black text-zinc-400">Match</th>
-                                    <th className="px-8 py-5 text-[11px] font-black text-zinc-400">Salary</th>
-                                    <th className="px-8 py-5 text-[11px] font-black text-zinc-400 text-right">Action</th>
+                                <tr className="border-b border-line bg-soft text-xs font-medium text-ink-4">
+                                    <th className="px-5 py-2.5 font-medium">Role</th>
+                                    <th className="px-2 py-2.5 font-medium">Stage</th>
+                                    <th className="px-2 py-2.5 font-medium">Match</th>
+                                    <th className="px-2 py-2.5 font-medium">Next step</th>
+                                    <th className="px-2 py-2.5 font-medium">Salary</th>
+                                    <th className="px-5 py-2.5" />
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-zinc-50">
-                                {isLoading ? (
-                                    <tr>
-                                        <td colSpan={7} className="px-8 py-32 text-center">
-                                            <div className="flex flex-col items-center gap-4">
-                                                <Loader2 className="h-10 w-10 text-blue-600 animate-spin" />
-                                                <p className="text-sm font-bold text-zinc-500 uppercase tracking-widest">Loading your pipeline...</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ) : jobs.length > 0 ? (
-                                    <>
-                                        {jobs.map((job) => (
-                                            <motion.tr
-                                                key={job.id}
-                                                initial={{ opacity: 0 }}
-                                                animate={{ opacity: 1 }}
-                                                className="group hover:bg-blue-50/10 transition-colors"
-                                            >
-                                                <td className="px-8 py-6 w-[200px] min-w-[200px]">
-                                                    <div className="flex items-center gap-4">
-                                                        <div className="h-12 w-12 rounded-2xl bg-zinc-50 flex items-center justify-center border border-zinc-100 group-hover:border-blue-200 transition-all shrink-0">
-                                                            <Building2 className="h-6 w-6 text-zinc-400 group-hover:text-blue-500 transition-colors" />
-                                                        </div>
-                                                        <div className="flex flex-col min-w-0">
-                                                            <span className="text-sm font-black text-brand-blue-black truncate group-hover:text-brand-blue transition-colors">{job.title}</span>
-                                                            <span className="text-xs font-bold text-zinc-400 mt-0.5">{job.company}</span>
+                            <tbody>
+                                {sortedJobs.map((job) => {
+                                    const step = nextStep(job);
+                                    return (
+                                        <tr
+                                            key={job.id}
+                                            onClick={() => openDetailDrawer(job)}
+                                            className="cursor-pointer border-b border-line transition-colors last:border-0 hover:bg-soft/50"
+                                        >
+                                            <td className="px-5 py-[13px]">
+                                                <div className="flex items-center gap-3">
+                                                    <CompanyMark name={job.company} />
+                                                    <div className="min-w-0">
+                                                        <div className="truncate text-sm font-medium leading-5 text-ink">{job.title}</div>
+                                                        <div className="truncate text-[13px] leading-[18px] text-ink-3">
+                                                            {[job.company, job.is_remote ? "Remote" : job.location].filter(Boolean).join(" · ")}
                                                         </div>
                                                     </div>
-                                                </td>
-                                                <td className="px-8 py-6">
-                                                    <div className="flex items-center gap-2 text-zinc-500">
-                                                        <MapPin className="h-3.5 w-3.5 opacity-50" />
-                                                        <span className="text-xs font-bold leading-none">{job.location}</span>
-                                                        {job.is_remote && (
-                                                            <span className="ml-1 px-1.5 py-0.5 rounded bg-zinc-100 text-[8px] font-black uppercase text-zinc-400">Remote</span>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                                <td className="px-8 py-6">
-                                                    <span className={cn(
-                                                        "px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest",
-                                                        statusClass(job.status)
-                                                    )}>
-                                                        {job.status ?? 'tracking'}
-                                                    </span>
-                                                </td>
-                                                <td className="px-8 py-6">
-                                                    {job.follow_up_date ? (
-                                                        <FollowUpBadge date={job.follow_up_date} />
-                                                    ) : (
-                                                        <span className="text-xs font-bold text-zinc-300">—</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-2">
+                                                <StageChip status={job.status} />
+                                            </td>
+                                            <td className="px-2 font-mono text-[13px] font-medium text-ink-2">
+                                                {job.cv_match_score != null ? `${job.cv_match_score}%` : "—"}
+                                            </td>
+                                            <td className="max-w-[220px] px-2">
+                                                <span
+                                                    className={cn(
+                                                        "flex items-center gap-1.5 truncate text-[13px]",
+                                                        step.tone === "overdue" ? "text-danger" : step.tone === "due" ? "text-warn" : "text-ink-2"
                                                     )}
-                                                </td>
-                                                <td className="px-8 py-6">
-                                                    {job.cv_match_score != null ? (
-                                                        <div className="group/match relative inline-flex">
-                                                            <span className={cn(
-                                                                "px-2.5 py-1 rounded-lg text-[10px] font-black tabular-nums cursor-default",
-                                                                job.cv_match_score >= 70 ? "bg-emerald-50 text-emerald-600" :
-                                                                    job.cv_match_score >= 40 ? "bg-amber-50 text-amber-600" :
-                                                                        "bg-red-50 text-red-500"
-                                                            )}>
-                                                                {job.cv_match_score}%
-                                                            </span>
-                                                            {job.cv_match_details && (
-                                                                <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-56 bg-white rounded-xl border border-zinc-100 p-3 opacity-0 invisible group-hover/match:opacity-100 group-hover/match:visible transition-all z-20 pointer-events-none">
-                                                                    {(job.cv_match_details?.strengths ?? []).slice(0, 2).map((s, i) => (
-                                                                        <p key={`s-${i}`} className="text-[10px] text-emerald-600 font-semibold leading-relaxed">✓ {s}</p>
-                                                                    ))}
-                                                                    {(job.cv_match_details?.gaps ?? []).slice(0, 2).map((g, i) => (
-                                                                        <p key={`g-${i}`} className="text-[10px] text-red-400 font-semibold leading-relaxed">✗ {g}</p>
-                                                                    ))}
-                                                                    {job.cv_match_details?.tip && (
-                                                                        <p className="text-[10px] text-blue-600 font-semibold mt-1 leading-relaxed">💡 {job.cv_match_details.tip}</p>
-                                                                    )}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    ) : (
-                                                        <span className="text-xs font-bold text-zinc-300">—</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-8 py-6">
-                                                    <span className="text-xs font-bold text-zinc-600">{job.salary || "—"}</span>
-                                                </td>
-                                                <td className="px-8 py-6 text-right">
-                                                    <div className="flex items-center justify-end gap-2">
+                                                >
+                                                    <step.icon className="h-3.5 w-3.5 shrink-0" />
+                                                    <span className="truncate">{step.label}</span>
+                                                </span>
+                                            </td>
+                                            <td className="px-2 text-[13px] text-ink-2">{job.salary || "—"}</td>
+                                            <td className="px-5 text-right">
+                                                <div className="flex items-center justify-end gap-1">
+                                                    {job.job_url && (
                                                         <a
                                                             href={job.job_url}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            className="p-2.5 rounded-xl bg-white border border-zinc-100 text-zinc-400 hover:text-blue-600 hover:border-blue-100 transition-all"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            aria-label="Open posting"
+                                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-4 hover:bg-soft hover:text-ink"
                                                         >
                                                             <ExternalLink className="h-4 w-4" />
                                                         </a>
-                                                        <button
-                                                            onClick={(e) => {
-                                                                if (openDropdownId === job.id) {
-                                                                    setOpenDropdownId(null);
-                                                                } else {
-                                                                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                                                                    setDropdownPos({ top: rect.bottom + 8, left: rect.right - 176 });
-                                                                    setOpenDropdownId(job.id);
-                                                                }
-                                                            }}
-                                                            className="p-2.5 rounded-xl bg-white border border-zinc-100 text-zinc-400 hover:text-blue-600 hover:border-blue-300 transition-all"
-                                                        >
-                                                            <MoreVertical className="h-4 w-4" />
-                                                        </button>
-                                                    </div>
-                                                </td>
-                                            </motion.tr>
-                                        ))}
-
-                                        {(meta?.has_more || isLoadingMore) && (
-                                            <tr ref={observerTarget}>
-                                                <td colSpan={7} className="px-8 py-8 text-center text-zinc-400">
-                                                    {isLoadingMore ? (
-                                                        <div className="flex justify-center items-center gap-3">
-                                                            <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
-                                                            <span className="text-xs font-bold uppercase tracking-widest">Loading more...</span>
-                                                        </div>
-                                                    ) : (
-                                                        <div className="h-10"></div>
                                                     )}
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </>
-                                ) : (
-                                    <tr>
-                                        <td colSpan={7} className="px-8 py-32 text-center">
-                                            <div className="flex flex-col items-center gap-6 opacity-40">
-                                                <Building2 className="h-12 w-12" />
-                                                <div>
-                                                    <p className="text-sm font-bold uppercase tracking-widest">No applications found</p>
-                                                    <p className="text-xs font-medium text-zinc-400 mt-2">Click "Add Job" to track your first one.</p>
+                                                    <button
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            if (openDropdownId === job.id) {
+                                                                setOpenDropdownId(null);
+                                                            } else {
+                                                                const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                                                                setDropdownPos({ top: rect.bottom + 6, left: rect.right - 160 });
+                                                                setOpenDropdownId(job.id);
+                                                            }
+                                                        }}
+                                                        aria-label="Job actions"
+                                                        className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-4 hover:bg-soft hover:text-ink"
+                                                    >
+                                                        <MoreVertical className="h-4 w-4" />
+                                                    </button>
                                                 </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
+                        {isLoading && sortedJobs.length === 0 && (
+                            <div className="flex justify-center py-24">
+                                <Loader2 className="h-6 w-6 animate-spin text-brand" />
+                            </div>
+                        )}
+                        {!isLoading && sortedJobs.length === 0 && (
+                            <EmptyState
+                                icon={Briefcase}
+                                title="No jobs found"
+                                body={search ? "Nothing matches that search." : "Add a job, or save one from any job board with the extension."}
+                                action={
+                                    <Button variant="primary" icon={Plus} onClick={() => openAddModal()}>
+                                        Add job
+                                    </Button>
+                                }
+                            />
+                        )}
                     </div>
                 </div>
             )}
 
-            {/* Actions Dropdown */}
+            {(meta?.has_more || isLoadingMore) && (
+                <div ref={observerTarget} className="flex justify-center py-4 text-[13px] text-ink-4">
+                    {isLoadingMore ? (
+                        <span className="flex items-center gap-2">
+                            <Loader2 className="h-4 w-4 animate-spin text-brand" />
+                            Loading more…
+                        </span>
+                    ) : (
+                        <span className="h-6" />
+                    )}
+                </div>
+            )}
+
+            {/* Row actions (list view) */}
             <AnimatePresence>
-                {openDropdownId !== null && (() => {
-                    const targetJob = jobs.find(j => j.id === openDropdownId);
-                    if (!targetJob) return null;
-                    return (
-                        <>
-                            <div className="fixed inset-0 z-[60]" onClick={() => setOpenDropdownId(null)} />
-                            <motion.div
-                                ref={dropdownRef}
-                                initial={{ opacity: 0, scale: 0.95, y: -5 }}
-                                animate={{ opacity: 1, scale: 1, y: 0 }}
-                                exit={{ opacity: 0, scale: 0.95, y: -5 }}
-                                transition={{ duration: 0.15 }}
-                                style={{ top: dropdownPos.top, left: dropdownPos.left }}
-                                className="fixed z-[70] w-44 bg-white rounded-2xl border border-zinc-100 overflow-hidden"
-                            >
-                                <button onClick={() => openDetailDrawer(targetJob)} className="flex w-full items-center gap-3 px-4 py-3 text-xs font-bold text-zinc-600 hover:bg-blue-50 hover:text-[#1C4ED8] transition-all">
-                                    <FileText className="h-3.5 w-3.5" />View Details
-                                </button>
-                                <div className="border-t border-zinc-50" />
-                                <button onClick={() => openEditModal(targetJob)} className="flex w-full items-center gap-3 px-4 py-3 text-xs font-bold text-zinc-600 hover:bg-blue-50 hover:text-[#1C4ED8] transition-all">
-                                    <Pencil className="h-3.5 w-3.5" />Edit Application
-                                </button>
-                                <div className="border-t border-zinc-50" />
-                                <button onClick={() => openDeleteConfirm(targetJob)} className="flex w-full items-center gap-3 px-4 py-3 text-xs font-bold text-red-500 hover:bg-red-50 transition-all">
-                                    <Trash2 className="h-3.5 w-3.5" />Delete
-                                </button>
-                            </motion.div>
-                        </>
-                    );
-                })()}
+                {openDropdownId !== null &&
+                    (() => {
+                        const targetJob = jobs.find((j) => j.id === openDropdownId);
+                        if (!targetJob) return null;
+                        return (
+                            <>
+                                <div className="fixed inset-0 z-[60]" onClick={() => setOpenDropdownId(null)} />
+                                <motion.div
+                                    initial={{ opacity: 0, y: -4 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -4 }}
+                                    transition={{ duration: 0.12 }}
+                                    style={{ top: dropdownPos.top, left: dropdownPos.left }}
+                                    className="fixed z-[70] w-40 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-[0_16px_32px_-12px_rgba(29,29,39,0.18)]"
+                                >
+                                    <button
+                                        onClick={() => openDetailDrawer(targetJob)}
+                                        className="flex w-full items-center gap-2.5 px-3 py-2 text-[13px] text-ink-2 hover:bg-soft hover:text-ink"
+                                    >
+                                        <FileText className="h-3.5 w-3.5" />
+                                        View details
+                                    </button>
+                                    <button
+                                        onClick={() => openEditModal(targetJob)}
+                                        className="flex w-full items-center gap-2.5 px-3 py-2 text-[13px] text-ink-2 hover:bg-soft hover:text-ink"
+                                    >
+                                        <Pencil className="h-3.5 w-3.5" />
+                                        Edit
+                                    </button>
+                                    <div className="my-1 h-px bg-line" />
+                                    <button
+                                        onClick={() => openDeleteConfirm(targetJob)}
+                                        className="flex w-full items-center gap-2.5 px-3 py-2 text-[13px] text-danger hover:bg-danger-bg"
+                                    >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                        Delete
+                                    </button>
+                                </motion.div>
+                            </>
+                        );
+                    })()}
             </AnimatePresence>
 
-            {/* Add / Edit Modal */}
+            {/* Add / edit */}
             <AnimatePresence>
                 {showModal && (
                     <motion.div
-                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
                         className="fixed inset-0 z-50 flex items-center justify-center p-4"
                     >
+                        <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={closeModal} />
                         <motion.div
-                            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                            className="absolute inset-0 bg-blue-950/40 backdrop-blur-sm"
-                            onClick={() => { setShowModal(false); resetForm(); }}
-                        />
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                            transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                            className="relative w-full max-w-lg bg-white rounded-2xl border border-zinc-100 overflow-hidden max-h-[90vh] flex flex-col"
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: 12 }}
+                            transition={{ type: "spring", damping: 28, stiffness: 320 }}
+                            className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line bg-white"
                         >
-                            <div className="flex items-center justify-between p-8 pb-0 shrink-0">
+                            <div className="flex items-start justify-between gap-4 px-6 pt-6">
                                 <div>
-                                    <h2 className="text-xl font-black tracking-tight text-brand-blue-black">
-                                        {editingJob ? "Edit Application" : "Add Application"}
-                                    </h2>
-                                    <p className="text-xs font-medium text-zinc-400 mt-1">
-                                        {editingJob ? `Editing ${editingJob.company} — ${editingJob.title}` : "Manually track a new opportunity in your pipeline."}
+                                    <h2 className="text-xl font-medium tracking-[-0.02em] text-ink">{editingJob ? "Edit job" : "Add a job"}</h2>
+                                    <p className="mt-1 text-[13px] text-ink-3">
+                                        {editingJob ? `${editingJob.company} — ${editingJob.title}` : "Track a role you found anywhere."}
                                     </p>
                                 </div>
                                 <button
-                                    onClick={() => { setShowModal(false); resetForm(); }}
-                                    className="h-10 w-10 rounded-xl bg-zinc-50 flex items-center justify-center text-zinc-400 hover:bg-zinc-100 hover:text-blue-600 transition-all"
+                                    onClick={closeModal}
+                                    aria-label="Close"
+                                    className="flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-3 hover:bg-soft hover:text-ink"
                                 >
                                     <X className="h-4 w-4" />
                                 </button>
                             </div>
 
-                            <form onSubmit={handleSubmit} className="p-8 space-y-5 overflow-y-auto">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Job Title <span className="text-red-400">*</span></label>
-                                        <div className="relative">
-                                            <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-300" />
-                                            <input type="text" value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="Frontend Engineer" required className="w-full h-12 pl-11 pr-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs placeholder:text-zinc-300" />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Company <span className="text-red-400">*</span></label>
-                                        <div className="relative">
-                                            <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-300" />
-                                            <input type="text" value={formData.company} onChange={(e) => setFormData({ ...formData, company: e.target.value })} placeholder="Google" required className="w-full h-12 pl-11 pr-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs placeholder:text-zinc-300" />
-                                        </div>
-                                    </div>
+                            <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-6">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <Field label="Job title" required>
+                                        <input
+                                            type="text"
+                                            value={formData.title}
+                                            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                                            placeholder="Frontend Engineer"
+                                            required
+                                            className={inputClass}
+                                        />
+                                    </Field>
+                                    <Field label="Company" required>
+                                        <input
+                                            type="text"
+                                            value={formData.company}
+                                            onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                                            placeholder="Paystack"
+                                            required
+                                            className={inputClass}
+                                        />
+                                    </Field>
                                 </div>
 
-                                {(formData.url || showUrlField) ? (
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Job Posting URL</label>
-                                        <div className="relative">
-                                            <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-300" />
-                                            <input type="text" value={formData.url} onChange={(e) => setFormData({ ...formData, url: e.target.value })} placeholder="https://careers.google.com/jobs/123" className="w-full h-12 pl-11 pr-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs placeholder:text-zinc-300" />
+                                <Field label="Job posting URL">
+                                    <input
+                                        type="text"
+                                        value={formData.url}
+                                        onChange={(e) => setFormData({ ...formData, url: e.target.value })}
+                                        placeholder="https://boards.greenhouse.io/…"
+                                        className={inputClass}
+                                    />
+                                </Field>
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <Field label="Location">
+                                        <input
+                                            type="text"
+                                            value={formData.location}
+                                            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                                            placeholder="Lagos, Nigeria"
+                                            className={inputClass}
+                                        />
+                                    </Field>
+                                    <Field label="Salary">
+                                        <input
+                                            type="text"
+                                            value={formData.salary}
+                                            onChange={(e) => setFormData({ ...formData, salary: e.target.value })}
+                                            placeholder="$80k – $120k"
+                                            className={inputClass}
+                                        />
+                                    </Field>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <Field label="Job type">
+                                        <select
+                                            value={formData.type}
+                                            onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                                            className={cn(inputClass, "cursor-pointer")}
+                                        >
+                                            {["Full-time", "Part-time", "Contract", "Freelance", "Internship"].map((t) => (
+                                                <option key={t} value={t}>
+                                                    {t}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                    <Field label="Stage">
+                                        <select
+                                            value={formData.status}
+                                            onChange={(e) => setFormData({ ...formData, status: e.target.value as JobApplication["status"] })}
+                                            className={cn(inputClass, "cursor-pointer")}
+                                        >
+                                            {STAGES.map((s) => (
+                                                <option key={s} value={s}>
+                                                    {stageLabel[s]}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                </div>
+
+                                <div className="flex items-center justify-between rounded-xl bg-soft px-4 py-3">
+                                    <span className="text-sm text-ink-2">Remote role</span>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={formData.is_remote}
+                                        onClick={() => setFormData({ ...formData, is_remote: !formData.is_remote })}
+                                        className={cn("relative h-6 w-10 rounded-full transition-colors", formData.is_remote ? "bg-brand" : "bg-line-strong")}
+                                    >
+                                        <span
+                                            className={cn(
+                                                "absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform",
+                                                formData.is_remote && "translate-x-4"
+                                            )}
+                                        />
+                                    </button>
+                                </div>
+
+                                {!showFollowUpFields ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowFollowUpFields(true)}
+                                        className="flex items-center gap-1.5 text-[13px] font-medium text-brand hover:underline"
+                                    >
+                                        <Bell className="h-3.5 w-3.5" />
+                                        Set a follow-up reminder
+                                    </button>
+                                ) : (
+                                    <div className="space-y-3 rounded-xl border border-line p-4">
+                                        <div className="flex items-center justify-between">
+                                            <span className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                                                <Bell className="h-3.5 w-3.5 text-brand" />
+                                                Follow-up reminder
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setShowFollowUpFields(false);
+                                                    setFormData({ ...formData, follow_up_date: "", follow_up_note: "" });
+                                                }}
+                                                className="text-[13px] text-ink-3 hover:text-danger"
+                                            >
+                                                Remove
+                                            </button>
+                                        </div>
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <Field label="Date">
+                                                <input
+                                                    type="date"
+                                                    value={formData.follow_up_date}
+                                                    onChange={(e) => setFormData({ ...formData, follow_up_date: e.target.value })}
+                                                    min={new Date().toISOString().split("T")[0]}
+                                                    className={inputClass}
+                                                />
+                                            </Field>
+                                            <Field label="Note">
+                                                <input
+                                                    type="text"
+                                                    value={formData.follow_up_note}
+                                                    onChange={(e) => setFormData({ ...formData, follow_up_note: e.target.value })}
+                                                    placeholder="Ask about the timeline"
+                                                    className={inputClass}
+                                                />
+                                            </Field>
                                         </div>
                                     </div>
-                                ) : (
-                                    <button type="button" onClick={() => setShowUrlField(true)} className="flex items-center gap-1.5 text-[10px] font-bold text-zinc-400 hover:text-[#1C4ED8] transition-colors ml-1">
-                                        <Plus className="h-3 w-3" />Add job posting URL
-                                    </button>
                                 )}
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Location</label>
-                                        <div className="relative">
-                                            <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-300" />
-                                            <input type="text" value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} placeholder="San Francisco, CA" className="w-full h-12 pl-11 pr-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs placeholder:text-zinc-300" />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Salary</label>
-                                        <input type="text" value={formData.salary} onChange={(e) => setFormData({ ...formData, salary: e.target.value })} placeholder="$120k - $180k" className="w-full h-12 px-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs placeholder:text-zinc-300" />
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Job Type</label>
-                                        <select value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value })} className="w-full h-12 px-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs text-zinc-700 appearance-none cursor-pointer">
-                                            <option value="Full-time">Full-time</option>
-                                            <option value="Part-time">Part-time</option>
-                                            <option value="Contract">Contract</option>
-                                            <option value="Freelance">Freelance</option>
-                                            <option value="Internship">Internship</option>
-                                        </select>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Status</label>
-                                        <select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as JobApplication['status'] })} className="w-full h-12 px-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs text-zinc-700 appearance-none cursor-pointer">
-                                            <option value="applied">Applied</option>
-                                            <option value="tracking">Tracking</option>
-                                            <option value="interview">Interview</option>
-                                            <option value="offer">Offer</option>
-                                            <option value="rejected">Rejected</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center justify-between px-1 py-2">
-                                    <div className="flex items-center gap-3">
-                                        <Globe className="h-4 w-4 text-zinc-400" />
-                                        <span className="text-xs font-bold text-zinc-600">Remote position</span>
-                                    </div>
-                                    <button type="button" onClick={() => setFormData({ ...formData, is_remote: !formData.is_remote })} className={cn("relative h-7 w-12 rounded-full transition-colors duration-200", formData.is_remote ? "bg-[#1C4ED8]" : "bg-zinc-200")}>
-                                        <span className={cn("absolute top-1 left-1 h-5 w-5 rounded-full bg-white transition-transform duration-200", formData.is_remote && "translate-x-5")} />
-                                    </button>
-                                </div>
-
-                                {/* Follow-up section */}
-                                <div className="border-t border-zinc-100 pt-4">
-                                    {!showFollowUpFields ? (
-                                        <button type="button" onClick={() => setShowFollowUpFields(true)} className="flex items-center gap-1.5 text-[10px] font-bold text-zinc-400 hover:text-[#1C4ED8] transition-colors ml-1">
-                                            <Bell className="h-3 w-3" />Set follow-up reminder
-                                        </button>
-                                    ) : (
-                                        <div className="space-y-4">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex items-center gap-2">
-                                                    <Bell className="h-4 w-4 text-blue-500" />
-                                                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-700">Follow-up Reminder</span>
-                                                </div>
-                                                <button type="button" onClick={() => { setShowFollowUpFields(false); setFormData({ ...formData, follow_up_date: "", follow_up_note: "" }); }} className="text-[10px] font-bold text-zinc-400 hover:text-red-500 transition-colors">Remove</button>
-                                            </div>
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                                <div className="space-y-2">
-                                                    <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Reminder Date</label>
-                                                    <input type="date" value={formData.follow_up_date} onChange={(e) => setFormData({ ...formData, follow_up_date: e.target.value })} min={new Date().toISOString().split('T')[0]} className="w-full h-12 px-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs text-zinc-700" />
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Note (optional)</label>
-                                                    <input type="text" value={formData.follow_up_note} onChange={(e) => setFormData({ ...formData, follow_up_note: e.target.value })} placeholder="Ask about timeline..." className="w-full h-12 px-4 rounded-xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-xs placeholder:text-zinc-300" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="border-t border-zinc-100" />
-                                <div className="flex items-center justify-end gap-3 pt-1">
-                                    <button type="button" onClick={() => { setShowModal(false); resetForm(); }} className="btn-secondary h-12 px-6 border-none hover:bg-zinc-50 text-zinc-400">Cancel</button>
-                                    <button type="submit" disabled={isSubmitting} className="btn-primary h-12 px-8">
-                                        {isSubmitting ? (
-                                            <><Loader2 className="h-4 w-4 animate-spin shrink-0" />{editingJob ? "Saving..." : "Adding..."}</>
-                                        ) : (
-                                            <>{editingJob ? <Pencil className="h-4 w-4 shrink-0" /> : <Plus className="h-4 w-4 shrink-0" />}{editingJob ? "Save Changes" : "Add Application"}</>
-                                        )}
-                                    </button>
+                                <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
+                                    <Button type="button" variant="ghost" onClick={closeModal}>
+                                        Cancel
+                                    </Button>
+                                    <Button type="submit" variant="primary" loading={isSubmitting} icon={editingJob ? Check : Plus}>
+                                        {editingJob ? "Save changes" : "Add job"}
+                                    </Button>
                                 </div>
                             </form>
                         </motion.div>
@@ -705,115 +759,167 @@ export default function ApplicationsPage() {
                 )}
             </AnimatePresence>
 
-            {/* Job Detail Drawer */}
+            {/* Details drawer */}
             <AnimatePresence>
                 {viewingJob && (
                     <>
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-blue-950/30 backdrop-blur-sm" onClick={closeDetailDrawer} />
                         <motion.div
-                            initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            className="fixed inset-0 z-50 bg-ink/30 backdrop-blur-sm"
+                            onClick={closeDetailDrawer}
+                        />
+                        <motion.div
+                            initial={{ x: "100%" }}
+                            animate={{ x: 0 }}
+                            exit={{ x: "100%" }}
                             transition={{ type: "spring", damping: 30, stiffness: 300 }}
-                            className="fixed right-0 top-0 h-full w-full max-w-xl z-50 bg-white border-l border-zinc-100 flex flex-col overflow-hidden"
+                            className="fixed right-0 top-0 z-50 flex h-full w-full max-w-xl flex-col overflow-hidden border-l border-line bg-white"
                         >
-                            <div className="flex items-start justify-between p-8 pb-6 border-b border-zinc-50 shrink-0">
-                                <div className="flex items-center gap-4 min-w-0">
-                                    <div className="h-12 w-12 rounded-2xl bg-zinc-50 border border-zinc-100 flex items-center justify-center shrink-0">
-                                        <Building2 className="h-5 w-5 text-zinc-400" />
-                                    </div>
+                            <div className="flex items-start justify-between gap-4 border-b border-line p-6">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <CompanyMark name={viewingJob.company} size={40} />
                                     <div className="min-w-0">
-                                        <h2 className="text-base font-black text-brand-blue-black truncate">{viewingJob?.title}</h2>
-                                        <p className="text-sm font-bold text-zinc-400 mt-0.5">{viewingJob.company}</p>
+                                        <h2 className="truncate text-base font-semibold text-ink">{viewingJob.title}</h2>
+                                        <p className="text-[13px] text-ink-3">{viewingJob.company}</p>
                                     </div>
                                 </div>
-                                <button onClick={closeDetailDrawer} className="h-9 w-9 rounded-xl bg-zinc-50 flex items-center justify-center text-zinc-400 hover:bg-zinc-100 transition-all shrink-0 ml-4">
+                                <button
+                                    onClick={closeDetailDrawer}
+                                    aria-label="Close"
+                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-ink-3 hover:bg-soft hover:text-ink"
+                                >
                                     <X className="h-4 w-4" />
                                 </button>
                             </div>
 
-                            <div className="flex flex-wrap gap-2 px-8 py-4 border-b border-zinc-50 shrink-0">
-                                <span className={cn("px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest", statusColors[viewingJob.status])}>{viewingJob.status}</span>
-                                {viewingJob.is_remote && <span className="px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest bg-zinc-100 text-zinc-500">Remote</span>}
-                                <span className="px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest bg-zinc-100 text-zinc-500">{viewingJob.type}</span>
-                                {viewingJob.location && <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest bg-zinc-100 text-zinc-500"><MapPin className="h-2.5 w-2.5" />{viewingJob.location}</span>}
-                                {viewingJob.salary && <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-600"><Banknote className="h-2.5 w-2.5" />{viewingJob.salary}</span>}
-                                {viewingJob?.follow_up_date && <FollowUpBadge date={viewingJob?.follow_up_date} />}
-                                {viewingJob.cv_match_score != null && (
-                                    <span className={cn("px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest", viewingJob.cv_match_score >= 70 ? "bg-emerald-50 text-emerald-600" : viewingJob.cv_match_score >= 40 ? "bg-amber-50 text-amber-600" : "bg-red-50 text-red-500")}>
-                                        {viewingJob?.cv_match_score ? `${viewingJob.cv_match_score}% match` : "No match"}
-                                    </span>
+                            <div className="flex flex-wrap gap-1.5 border-b border-line px-6 py-4">
+                                <StageChip status={viewingJob.status} />
+                                {viewingJob.cv_match_score != null && <Chip tone="blue">{viewingJob.cv_match_score}% match</Chip>}
+                                {viewingJob.is_remote && <Chip>Remote</Chip>}
+                                {viewingJob.type && <Chip>{viewingJob.type}</Chip>}
+                                {viewingJob.location && viewingJob.location !== "Not specified" && (
+                                    <Chip icon={MapPin}>{viewingJob.location}</Chip>
+                                )}
+                                {viewingJob.salary && (
+                                    <Chip tone="green" icon={Banknote}>
+                                        {viewingJob.salary}
+                                    </Chip>
                                 )}
                             </div>
 
-                            <div className="flex-1 overflow-y-auto p-8 space-y-6">
-                                {viewingJob.follow_up_note && (
-                                    <div>
-                                        <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-3">Follow-up Note</h3>
-                                        <div className="bg-blue-50 rounded-2xl p-4 border border-blue-100 flex items-start gap-3">
-                                            <Bell className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
-                                            <p className="text-xs font-medium text-blue-700 leading-relaxed">{viewingJob.follow_up_note}</p>
+                            <div className="flex-1 space-y-6 overflow-y-auto p-6">
+                                {(viewingJob.follow_up_date || viewingJob.follow_up_note) && (
+                                    <div className="flex items-start gap-3 rounded-xl bg-brand-50 p-4">
+                                        <Bell className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+                                        <div className="text-[13px] leading-5 text-ink-2">
+                                            <div className="font-medium text-ink">{nextStep(viewingJob).label}</div>
                                         </div>
                                     </div>
                                 )}
-                                {viewingJob.description ? (
-                                    <div>
-                                        <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-3">Job Description</h3>
-                                        <div className="bg-zinc-50 rounded-2xl p-5 border border-zinc-100">
-                                            <RichText
-                                                content={viewingJob.description}
-                                                className="text-xs font-medium text-zinc-600 leading-relaxed"
-                                            />
+                                <div>
+                                    <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink-4">Job description</h3>
+                                    {viewingJob.description ? (
+                                        <div className="rounded-xl border border-line bg-soft p-4">
+                                            <RichText content={viewingJob.description} className="text-[13px] leading-[22px] text-ink-2" />
                                         </div>
-                                    </div>
-                                ) : (
-                                    <div className="bg-zinc-50 rounded-2xl p-6 border border-zinc-100 flex flex-col items-center gap-3 text-center">
-                                        <FileText className="h-8 w-8 text-zinc-300" />
-                                        <p className="text-xs font-bold text-zinc-400">No description was captured for this job.</p>
-                                    </div>
-                                )}
+                                    ) : (
+                                        <p className="rounded-xl border border-line bg-soft p-4 text-[13px] text-ink-3">
+                                            No description was captured for this job.
+                                        </p>
+                                    )}
+                                </div>
                                 {viewingJob.cv_match_details && (
                                     <div>
-                                        <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-3">CV Match Analysis</h3>
-                                        <div className="bg-zinc-50 rounded-2xl p-5 border border-zinc-100 space-y-3">
-                                            {(viewingJob.cv_match_details?.strengths ?? []).map((s, i) => <p key={`s-${i}`} className="text-xs text-emerald-600 font-semibold leading-relaxed">✓ {s}</p>)}
-                                            {(viewingJob.cv_match_details?.gaps ?? []).map((g, i) => <p key={`g-${i}`} className="text-xs text-red-400 font-semibold leading-relaxed">✗ {g}</p>)}
-                                            {viewingJob.cv_match_details?.tip && <p className="text-xs text-blue-600 font-semibold leading-relaxed border-t border-zinc-100 pt-3">💡 {viewingJob.cv_match_details.tip}</p>}
+                                        <h3 className="mb-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-ink-4">CV match</h3>
+                                        <div className="space-y-2 rounded-xl border border-line p-4 text-[13px] leading-5">
+                                            {(viewingJob.cv_match_details?.strengths ?? []).map((s, i) => (
+                                                <p key={`s-${i}`} className="flex gap-2 text-ok">
+                                                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                                    {s}
+                                                </p>
+                                            ))}
+                                            {(viewingJob.cv_match_details?.gaps ?? []).map((g, i) => (
+                                                <p key={`g-${i}`} className="flex gap-2 text-danger">
+                                                    <X className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                                    {g}
+                                                </p>
+                                            ))}
+                                            {viewingJob.cv_match_details?.tip && (
+                                                <p className="border-t border-line pt-2 text-ink-2">{viewingJob.cv_match_details.tip}</p>
+                                            )}
                                         </div>
                                     </div>
                                 )}
                             </div>
 
-                            <div className="shrink-0 border-t border-zinc-50 p-6 flex items-center gap-3">
+                            <div className="flex items-center gap-3 border-t border-line p-5">
                                 {viewingJob.job_url && (
-                                    <a href={viewingJob.job_url} target="_blank" rel="noopener noreferrer" className="flex-1 btn-primary h-11 text-xs flex items-center justify-center gap-2">
-                                        <ExternalLink className="h-3.5 w-3.5" />Open Job Posting
+                                    <a
+                                        href={viewingJob.job_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex h-[42px] flex-1 items-center justify-center gap-2 rounded-[10px] bg-brand text-sm font-medium text-white hover:bg-brand-deep"
+                                    >
+                                        <ExternalLink className="h-4 w-4" />
+                                        Open posting
                                     </a>
                                 )}
-                                <button onClick={() => { closeDetailDrawer(); openEditModal(viewingJob); }} className="flex-1 btn-secondary h-11 text-xs flex items-center justify-center gap-2">
-                                    <Pencil className="h-3.5 w-3.5" />Edit
-                                </button>
+                                <Button
+                                    className="flex-1"
+                                    icon={Pencil}
+                                    onClick={() => {
+                                        const job = viewingJob;
+                                        closeDetailDrawer();
+                                        openEditModal(job);
+                                    }}
+                                >
+                                    Edit
+                                </Button>
                             </div>
                         </motion.div>
                     </>
                 )}
             </AnimatePresence>
 
-            {/* Delete Confirmation Modal */}
+            {/* Delete confirmation */}
             <AnimatePresence>
                 {deletingJob && (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setDeletingJob(null)} />
-                        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="relative w-full max-w-sm bg-white rounded-2xl border border-zinc-100 p-8 text-center">
-                            <div className="h-16 w-16 rounded-2xl bg-red-50 flex items-center justify-center mx-auto mb-6">
-                                <Trash2 className="h-8 w-8 text-red-500" />
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                    >
+                        <div className="absolute inset-0 bg-ink/40 backdrop-blur-sm" onClick={() => setDeletingJob(null)} />
+                        <motion.div
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: 8 }}
+                            className="relative w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-center"
+                        >
+                            <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-danger-bg">
+                                <Trash2 className="h-5 w-5 text-danger" />
                             </div>
-                            <h3 className="text-lg font-black tracking-tight text-brand-blue-black mb-2">Delete Application?</h3>
-                            <p className="text-xs font-medium text-zinc-400 mb-8 leading-relaxed">
-                                This will permanently remove <span className="text-brand-blue-black font-bold">{deletingJob.company} — {deletingJob.title}</span> from your pipeline.
+                            <h3 className="text-lg font-medium text-ink">Delete this job?</h3>
+                            <p className="mt-1.5 text-[13px] leading-5 text-ink-3">
+                                <span className="font-medium text-ink">
+                                    {deletingJob.company} — {deletingJob.title}
+                                </span>{" "}
+                                will be removed from your pipeline for good.
                             </p>
-                            <div className="flex items-center gap-3">
-                                <button onClick={() => setDeletingJob(null)} className="btn-secondary flex-1 h-12 text-zinc-400 border-zinc-100 hover:bg-zinc-50">Cancel</button>
-                                <button onClick={handleDelete} disabled={isDeleting} className="flex-1 h-12 bg-red-500 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-red-600 transition-all flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98]">
-                                    {isDeleting ? <><Loader2 className="h-4 w-4 animate-spin" />Deleting...</> : "Delete"}
+                            <div className="mt-6 flex gap-3">
+                                <Button className="flex-1" onClick={() => setDeletingJob(null)}>
+                                    Cancel
+                                </Button>
+                                <button
+                                    onClick={handleDelete}
+                                    disabled={isDeleting}
+                                    className="inline-flex h-[42px] flex-1 items-center justify-center gap-2 rounded-[10px] bg-danger text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                                >
+                                    {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
+                                    Delete
                                 </button>
                             </div>
                         </motion.div>

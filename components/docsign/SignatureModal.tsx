@@ -2,17 +2,25 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import SignaturePad from "signature_pad";
-import { X, RotateCcw, Check, PenTool, Upload, Image as ImageIcon, Trash2, Loader2, Sparkles } from "lucide-react";
+import { X, RotateCcw, Check, PenTool, Upload, Image as ImageIcon, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import api from "@/app/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/app/lib/utils";
+import { Button, EmptyState, Segmented } from "@/components/dashboard/ui";
 
 interface SignatureModalProps {
     isOpen: boolean;
     onClose: () => void;
     onSave: (signatureDataUrl: string) => void;
     title?: string;
+    /** Label for the confirm button, e.g. "Use initials". */
+    confirmLabel?: string;
+    /**
+     * Signing through a share link without an account. Saved signatures need a login (a 401 would send the
+     * guest to /login), so the gallery is hidden and nothing is saved for reuse.
+     */
+    guest?: boolean;
 }
 
 interface SavedSignature {
@@ -21,12 +29,20 @@ interface SavedSignature {
     type: string;
 }
 
-export default function SignatureModal({ isOpen, onClose, onSave, title = "Adopt your Signature" }: SignatureModalProps) {
+type SignatureTab = 'draw' | 'upload' | 'gallery';
+
+const tabFade = {
+    initial: { opacity: 0, y: 4 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.15 },
+};
+
+export default function SignatureModal({ isOpen, onClose, onSave, title = "Add your signature", confirmLabel = "Use signature", guest = false }: SignatureModalProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const signaturePadRef = useRef<SignaturePad | null>(null);
-    
-    const [activeTab, setActiveTab] = useState<'draw' | 'upload' | 'gallery'>('draw');
+
+    const [activeTab, setActiveTab] = useState<SignatureTab>('draw');
     const [isEmpty, setIsEmpty] = useState(true);
     const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -34,10 +50,18 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Adopt
 
     // Fetch saved signatures
     useEffect(() => {
-        if (isOpen) {
+        if (isOpen && !guest) {
             fetchSignatures();
         }
-    }, [isOpen]);
+    }, [isOpen, guest]);
+
+    // Escape closes the dialog
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [isOpen, onClose]);
 
     const fetchSignatures = async () => {
         try {
@@ -117,13 +141,13 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Adopt
         setIsLoading(true);
         try {
             // Save to backend for reuse if it's new
-            if (activeTab !== 'gallery') {
+            if (activeTab !== 'gallery' && !guest) {
                 await api.post('/signatures', {
                     signature_data: finalDataUrl,
                     type: activeTab === 'draw' ? 'drawn' : 'uploaded'
                 });
             }
-            
+
             onSave(finalDataUrl);
             onClose();
         } catch (error) {
@@ -150,6 +174,16 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Adopt
         }
     };
 
+    const tabLabel = (Icon: React.ComponentType<{ className?: string }>, text: string, count?: number) => (
+        <span className="inline-flex items-center justify-center gap-1.5">
+            <Icon className="h-3.5 w-3.5" />
+            {text}
+            {!!count && count > 0 && (
+                <span className="rounded-full bg-brand-50 px-1.5 text-[11px] font-medium leading-4 text-brand-deep">{count}</span>
+            )}
+        </span>
+    );
+
     return (
         <AnimatePresence>
             {isOpen && (
@@ -158,188 +192,171 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Adopt
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="absolute inset-0 bg-zinc-950/80 backdrop-blur-md"
+                        className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
                         onClick={onClose}
                     />
-                    
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95, y: 30 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 30 }}
-                        className="relative w-full max-w-xl bg-white rounded-[32px] shadow-2xl overflow-hidden border border-zinc-100 flex flex-col"
-                    >
-                        {/* Header & Tabs */}
-                        <div className="bg-zinc-50/50 px-8 pt-8 pb-4">
-                            <div className="flex items-center justify-between mb-8">
-                                <div className="flex items-center gap-4">
-                                    <div className="h-10 w-10 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
-                                        <PenTool className="h-5 w-5 text-white" />
-                                    </div>
-                                    <div>
-                                        <div className="flex items-center gap-2">
-                                            <PenTool className="h-4 w-4 text-zinc-400" />
-                                            <h2 className="text-sm font-black text-zinc-900">{title}</h2>
-                                        </div>
-                                        <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest mt-0.5 flex items-center gap-1.5">
-                                            <Sparkles className="h-3 w-3 text-amber-500 fill-amber-500" /> Professional & Valid
-                                        </p>
-                                    </div>
-                                </div>
-                                <button onClick={onClose} className="h-10 w-10 rounded-full hover:bg-zinc-100 flex items-center justify-center text-zinc-400 transition-all">
-                                    <X className="h-5 w-5" />
-                                </button>
-                            </div>
 
-                            <div className="flex p-1 bg-zinc-200/50 rounded-2xl gap-1">
-                                {[
-                                    { id: 'draw', label: 'Draw', icon: PenTool },
-                                    { id: 'upload', label: 'Upload', icon: Upload },
-                                    { id: 'gallery', label: 'My Gallery', icon: ImageIcon }
-                                ].map(tab => (
-                                    <button
-                                        key={tab.id}
-                                        onClick={() => {
-                                            setActiveTab(tab.id as any);
-                                            setIsEmpty(tab.id === 'gallery' ? !previewImage : true);
-                                        }}
-                                        className={cn(
-                                            "flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all",
-                                            activeTab === tab.id 
-                                                ? "bg-white text-zinc-900 shadow-sm" 
-                                                : "text-zinc-500 hover:text-zinc-700"
-                                        )}
-                                    >
-                                        <tab.icon className="h-3.5 w-3.5" />
-                                        {tab.label}
-                                        {tab.id === 'gallery' && savedSignatures.length > 0 && (
-                                            <span className="bg-blue-600 text-white px-1.5 rounded-full text-[8px] h-4 min-w-[16px] flex items-center justify-center">
-                                                {savedSignatures.length}
-                                            </span>
-                                        )}
-                                    </button>
-                                ))}
+                    <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="signature-modal-title"
+                        initial={{ opacity: 0, scale: 0.97, y: 12 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.97, y: 12 }}
+                        transition={{ duration: 0.18 }}
+                        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-y-auto rounded-2xl border border-line bg-white shadow-[0_24px_64px_-24px_rgba(29,29,39,0.35)]"
+                    >
+                        {/* Header & tabs */}
+                        <div className="flex items-start gap-3.5 px-6 pt-6">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand">
+                                <PenTool className="h-5 w-5" />
+                            </span>
+                            <div className="min-w-0 flex-1 pt-0.5">
+                                <h2 id="signature-modal-title" className="text-base font-semibold leading-[22px] text-ink">
+                                    {title}
+                                </h2>
+                                <p className="mt-0.5 text-[13px] leading-[18px] text-ink-3">
+                                    {guest ? "Draw it or upload an image." : <>Draw it, upload an image, or pick one you&apos;ve saved.</>}
+                                </p>
                             </div>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                aria-label="Close"
+                                className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-4 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
                         </div>
 
-                        {/* Content Area */}
-                        <div className="p-8">
-                            <AnimatePresence mode="wait">
-                                {activeTab === 'draw' && (
-                                    <motion.div 
-                                        key="draw"
-                                        initial={{ opacity: 0, x: -20 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        exit={{ opacity: 0, x: -20 }}
-                                        className="relative"
-                                    >
-                                        <canvas
-                                            ref={canvasRef}
-                                            className="w-full h-64 border-2 border-dashed border-zinc-200 rounded-3xl bg-zinc-50/50 cursor-crosshair hover:border-blue-200 transition-colors"
-                                        />
-                                        {isEmpty && (
-                                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                                <p className="text-xs font-black text-zinc-300 uppercase tracking-widest">Sign your name here</p>
-                                            </div>
-                                        )}
-                                        <button onClick={handleClear} className="absolute bottom-4 right-4 flex items-center gap-2 px-4 py-2 bg-white/80 backdrop-blur-sm rounded-xl text-[10px] font-black text-zinc-500 hover:text-zinc-900 shadow-sm transition-all">
-                                            <RotateCcw className="h-3.5 w-3.5" /> Clear
-                                        </button>
-                                    </motion.div>
-                                )}
+                        <div className="px-6 pt-5">
+                            <Segmented<SignatureTab>
+                                full
+                                value={activeTab}
+                                onChange={(tab) => {
+                                    setActiveTab(tab);
+                                    setIsEmpty(tab === 'gallery' ? !previewImage : true);
+                                }}
+                                options={[
+                                    { value: 'draw', label: tabLabel(PenTool, 'Draw') },
+                                    { value: 'upload', label: tabLabel(Upload, 'Upload') },
+                                    ...(guest ? [] : [{ value: 'gallery' as const, label: tabLabel(ImageIcon, 'Saved', savedSignatures.length) }]),
+                                ]}
+                            />
+                        </div>
 
-                                {activeTab === 'upload' && (
-                                    <motion.div 
-                                        key="upload"
-                                        initial={{ opacity: 0, y: 10 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, y: 10 }}
-                                        className="w-full"
+                        {/* Content */}
+                        <div className="px-6 py-5">
+                            {activeTab === 'draw' && (
+                                <motion.div key="draw" {...tabFade} className="relative">
+                                    <canvas
+                                        ref={canvasRef}
+                                        aria-label="Signature pad"
+                                        className="h-56 w-full cursor-crosshair touch-none rounded-xl border border-dashed border-line-strong bg-soft transition-colors hover:border-brand-300"
+                                    />
+                                    <div aria-hidden className="pointer-events-none absolute inset-x-8 bottom-14 border-b border-line-strong" />
+                                    {isEmpty && (
+                                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center pb-6">
+                                            <p className="text-sm text-ink-4">Sign here with your mouse or finger</p>
+                                        </div>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={handleClear}
+                                        className="absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
                                     >
-                                        {previewImage ? (
-                                            <div className="relative w-full h-64 border-2 border-dashed border-blue-200 rounded-3xl bg-blue-50/10 flex items-center justify-center p-8 group">
-                                                <img src={previewImage} className="max-w-full max-h-full object-contain drop-shadow-sm" />
-                                                <button onClick={() => { setPreviewImage(null); setIsEmpty(true); }} className="absolute -top-3 -right-3 h-8 w-8 bg-red-500 text-white rounded-full flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 transition-all">
-                                                    <Trash2 className="h-4 w-4" />
-                                                </button>
-                                            </div>
-                                        ) : (
-                                            <div 
-                                                onClick={() => fileInputRef.current?.click()}
-                                                className="w-full h-64 border-2 border-dashed border-zinc-200 rounded-3xl bg-zinc-50/50 flex flex-col items-center justify-center gap-4 cursor-pointer hover:border-blue-300 hover:bg-blue-50/30 transition-all group"
+                                        <RotateCcw className="h-3.5 w-3.5" /> Clear
+                                    </button>
+                                </motion.div>
+                            )}
+
+                            {activeTab === 'upload' && (
+                                <motion.div key="upload" {...tabFade} className="w-full">
+                                    {previewImage ? (
+                                        <div className="relative flex h-56 w-full items-center justify-center rounded-xl border border-line bg-soft p-8">
+                                            <img src={previewImage} alt="Your uploaded signature" className="max-h-full max-w-full object-contain" />
+                                            <button
+                                                type="button"
+                                                aria-label="Remove image"
+                                                title="Remove image"
+                                                onClick={() => { setPreviewImage(null); setIsEmpty(true); }}
+                                                className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink-3 transition-colors hover:bg-danger-bg hover:text-danger focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
                                             >
-                                                <div className="h-12 w-12 rounded-2xl bg-white flex items-center justify-center shadow-md group-hover:scale-110 transition-transform">
-                                                    <Upload className="h-6 w-6 text-zinc-400 group-hover:text-blue-500" />
-                                                </div>
-                                                <p className="text-[11px] font-black text-zinc-400 uppercase tracking-widest">Drag or Click to Upload Image</p>
-                                            </div>
-                                        )}
-                                        <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileUpload} />
-                                    </motion.div>
-                                )}
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="flex h-56 w-full flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-soft text-center transition-colors hover:border-brand hover:bg-brand-50/50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
+                                        >
+                                            <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-white text-ink-3">
+                                                <Upload className="h-5 w-5" />
+                                            </span>
+                                            <span className="mt-3.5 text-[15px] font-semibold text-ink">Choose an image</span>
+                                            <span className="mt-1 text-[13px] leading-[18px] text-ink-3">A PNG or JPG of your signature</span>
+                                        </button>
+                                    )}
+                                    <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileUpload} />
+                                </motion.div>
+                            )}
 
-                                {activeTab === 'gallery' && (
-                                    <motion.div 
-                                        key="gallery"
-                                        initial={{ opacity: 0, x: 20 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        exit={{ opacity: 0, x: 20 }}
-                                        className="w-full"
-                                    >
-                                        {savedSignatures.length > 0 ? (
-                                            <div className="grid grid-cols-2 gap-4 max-h-64 overflow-auto pr-2 custom-scrollbar">
-                                                {savedSignatures.map(sig => (
-                                                    <div 
-                                                        key={sig.id}
-                                                        onClick={() => { setPreviewImage(sig.signature_data); setIsEmpty(false); }}
-                                                        className={cn(
-                                                            "relative h-32 p-4 bg-zinc-50 border-2 rounded-2xl flex items-center justify-center cursor-pointer transition-all group",
-                                                            previewImage === sig.signature_data ? "border-blue-600 bg-blue-50/50 ring-4 ring-blue-500/10" : "border-zinc-200 hover:border-zinc-300"
+                            {activeTab === 'gallery' && (
+                                <motion.div key="gallery" {...tabFade} className="min-h-56 w-full">
+                                    {savedSignatures.length > 0 ? (
+                                        <div role="radiogroup" aria-label="Saved signatures" className="-m-1 grid max-h-[232px] grid-cols-2 gap-3 overflow-auto p-1">
+                                            {savedSignatures.map(sig => {
+                                                const selected = previewImage === sig.signature_data;
+                                                return (
+                                                    <div key={sig.id} className="group relative">
+                                                        <button
+                                                            type="button"
+                                                            role="radio"
+                                                            aria-checked={selected}
+                                                            onClick={() => { setPreviewImage(sig.signature_data); setIsEmpty(false); }}
+                                                            className={cn(
+                                                                "flex h-28 w-full items-center justify-center rounded-xl border p-4 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15",
+                                                                selected ? "border-brand bg-brand-50 ring-4 ring-brand/10" : "border-line bg-white hover:border-line-strong"
+                                                            )}
+                                                        >
+                                                            <img src={sig.signature_data} alt="Saved signature" className="max-h-full max-w-full object-contain" />
+                                                        </button>
+                                                        {selected && (
+                                                            <span className="pointer-events-none absolute left-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white">
+                                                                <Check className="h-3 w-3" strokeWidth={3} />
+                                                            </span>
                                                         )}
-                                                    >
-                                                        <img src={sig.signature_data} className="max-w-full max-h-full object-contain" />
-                                                        <button 
+                                                        <button
+                                                            type="button"
+                                                            aria-label="Delete saved signature"
+                                                            title="Delete"
                                                             onClick={(e) => deleteSavedSignature(sig.id, e)}
-                                                            className="absolute top-2 right-2 h-7 w-7 bg-white/80 backdrop-blur-sm text-red-500 rounded-lg flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-red-50 transition-all shadow-sm"
+                                                            className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-white text-ink-3 opacity-0 transition-all hover:bg-danger-bg hover:text-danger focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15 group-hover:opacity-100"
                                                         >
                                                             <Trash2 className="h-3.5 w-3.5" />
                                                         </button>
                                                     </div>
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <div className="h-64 flex flex-col items-center justify-center gap-3 text-zinc-400">
-                                                <ImageIcon className="h-8 w-8 opacity-20" />
-                                                <p className="text-[10px] font-black uppercase tracking-widest">No saved signatures yet</p>
-                                            </div>
-                                        )}
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-
-                            <div className="mt-8 flex items-center justify-between gap-4">
-                                <button
-                                    onClick={onClose}
-                                    className="h-12 px-8 rounded-2xl text-[11px] font-black text-zinc-500 hover:bg-zinc-100 transition-all uppercase tracking-widest"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={handleFinalSave}
-                                    disabled={isEmpty || isLoading}
-                                    className="h-12 px-10 rounded-2xl bg-blue-600 text-white text-[11px] font-black flex items-center gap-2 hover:bg-blue-700 disabled:opacity-40 shadow-xl shadow-blue-500/30 transition-all uppercase tracking-widest"
-                                >
-                                    {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                                    Use Signature
-                                </button>
-                            </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <EmptyState
+                                            icon={ImageIcon}
+                                            title="No saved signatures yet"
+                                            body="Signatures you draw or upload are kept here so you can reuse them."
+                                            className="h-56 justify-center rounded-xl border border-dashed border-line-strong py-0"
+                                        />
+                                    )}
+                                </motion.div>
+                            )}
                         </div>
 
-                        <div className="px-8 py-5 bg-zinc-50/50 border-t border-zinc-100 flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                                <p className="text-[10px] font-bold text-zinc-400 tracking-tight tracking-widest uppercase">Encrypted Session Secure</p>
-                            </div>
-                            <span className="text-[10px] font-black text-zinc-300">v2.1</span>
+                        <div className="flex items-center justify-end gap-2.5 border-t border-line px-6 py-4">
+                            <Button onClick={onClose}>Cancel</Button>
+                            <Button variant="primary" icon={Check} onClick={handleFinalSave} disabled={isEmpty} loading={isLoading}>
+                                {confirmLabel}
+                            </Button>
                         </div>
                     </motion.div>
                 </div>

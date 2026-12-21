@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Mail } from "lucide-react";
+import { ArrowLeft, Mail, MailCheck } from "lucide-react";
+import { AuthHeading, AuthResult, AuthShell, Field, SubmitButton } from "@/components/auth/AuthShell";
 import api from "@/app/lib/api";
 import { toast } from "sonner";
 
@@ -29,74 +30,59 @@ export default function ForgotPasswordPage() {
 
     if (isSent) {
         return (
-            <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6">
-                <div className="dot-pattern absolute inset-0 -z-10 opacity-40" />
-                <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="max-w-md w-full bg-white border border-zinc-100 rounded-[3rem] p-10 text-center shadow-[0_40px_80px_rgba(0,0,0,0.03)]"
-                >
-                    <div className="h-20 w-20 rounded-3xl bg-emerald-50 flex items-center justify-center mx-auto mb-8 text-emerald-500">
-                        <Mail className="h-10 w-10" />
-                    </div>
-                    <h1 className="text-3xl font-black text-black mb-4 tracking-tight">Check your email</h1>
-                    <p className="text-zinc-500 font-medium text-sm mb-10 leading-relaxed">
-                        If we find an account for <span className="text-black font-bold">{email}</span>,
-                        we&apos;ll send a reset link shortly. Please check your inbox (and spam folder).
-                    </p>
-                    <Link
-                        href="/login"
-                        className="w-full h-14 bg-zinc-50 text-zinc-500 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-zinc-100 transition-all border border-zinc-100 flex items-center justify-center gap-2"
+            <AuthShell mode="signin">
+                <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+                    <AuthResult
+                        icon={MailCheck}
+                        title="Check your email"
+                        action={
+                            <Link
+                                href="/login"
+                                className="flex h-[46px] w-full items-center justify-center rounded-[10px] border border-line-strong bg-white text-sm font-medium text-ink transition-colors hover:bg-soft"
+                            >
+                                Back to sign in
+                            </Link>
+                        }
                     >
-                        Return to Login
-                    </Link>
+                        If there&apos;s an account for <span className="font-medium text-ink">{email}</span>, we&apos;ll send a
+                        reset link shortly. Check your inbox and spam folder.
+                    </AuthResult>
                 </motion.div>
-            </div>
+            </AuthShell>
         );
     }
 
     return (
-        <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6">
-            <div className="dot-pattern absolute inset-0 -z-10 opacity-40" />
-            <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="max-w-md w-full"
-            >
-                <div className="flex flex-col items-center mb-10 text-center">
-                    <Link href="/login" className="mb-8 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-zinc-300 hover:text-black transition-colors group">
-                        Back to Login
-                    </Link>
-                    <h1 className="text-3xl font-black text-black mb-3 tracking-tight">Forgot password?</h1>
-                    <p className="text-zinc-500 font-medium text-sm max-w-sm px-6">
-                        No problem. Enter your email address and we'll send you a link to reset your password.
-                    </p>
-                </div>
+        <AuthShell mode="signin">
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+                <Link
+                    href="/login"
+                    className="mb-8 inline-flex items-center gap-1.5 text-[13px] font-medium leading-[18px] text-ink-3 transition-colors hover:text-ink"
+                >
+                    <ArrowLeft className="h-4 w-4" />
+                    Back to sign in
+                </Link>
+                <AuthHeading
+                    title="Forgot your password?"
+                    subtitle="Enter your email and we'll send you a link to reset it."
+                />
 
-                <div className="bg-white border border-zinc-100 rounded-[2.5rem] p-10 shadow-[0_40px_80px_rgba(0,0,0,0.03)]">
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                        <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 ml-1">Email Address</label>
-                            <input
-                                type="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                placeholder="name@company.com"
-                                required
-                                className="w-full h-14 px-5 rounded-2xl bg-zinc-50 border border-zinc-100 focus:border-[#1C4ED8] focus:ring-4 focus:ring-blue-50 transition-all outline-none font-bold text-sm placeholder:text-zinc-300"
-                            />
-                        </div>
-
-                        <button
-                            type="submit"
-                            disabled={isLoading}
-                            className="w-full h-14 bg-[#1C4ED8] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-2xl shadow-blue-600/20 hover:bg-[#1e40af] transition-all flex items-center justify-center gap-2 group active:scale-[0.98] disabled:opacity-50"
-                        >
-                            {isLoading ? "Sending Link..." : "Send Reset Link"}
-                        </button>
-                    </form>
-                </div>
+                <form onSubmit={handleSubmit} className="space-y-5">
+                    <Field
+                        label="Email"
+                        icon={<Mail className="h-4 w-4" />}
+                        type="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={setEmail}
+                        autoComplete="email"
+                        required
+                    />
+                    <SubmitButton loading={isLoading} loadingLabel="Sending link…">
+                        Send reset link
+                    </SubmitButton>
+                </form>
             </motion.div>
-        </div>
+        </AuthShell>
     );
 }

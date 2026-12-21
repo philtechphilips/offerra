@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Mail, Globe, Twitter, Linkedin, Github, Send, Sparkles, Phone, MessageCircle, Loader2 } from "lucide-react";
+import { Clock, HelpCircle, Loader2, Send } from "lucide-react";
 import Link from 'next/link';
 import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
+import { SectionChip } from "@/components/landing/shared";
+import { cn } from "@/app/lib/utils";
 import api from "@/app/lib/api";
 import { toast } from "sonner";
 
@@ -21,11 +23,11 @@ export default function ContactPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
-        const loadingId = toast.loading("Sending your message...");
+        const loadingId = toast.loading("Sending your message…");
 
         try {
             await api.post("/contact", formData);
-            toast.success("Message sent successfully! We'll get back to you soon.", { id: loadingId });
+            toast.success("Message sent. We'll get back to you soon.", { id: loadingId });
             setFormData({ name: "", email: "", subject: "", message: "" });
         } catch (err: any) {
             toast.error(err.response?.data?.message || "Failed to send message. Please try again.", { id: loadingId });
@@ -37,153 +39,142 @@ export default function ContactPage() {
     return (
         <div className="min-h-screen bg-white">
             <Navbar />
-            
+
             <main>
-                {/* Hero Section */}
-                <section className="pt-32 pb-24 lg:pt-48 lg:pb-32 relative overflow-hidden">
-                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-blue-600/10 to-transparent" />
-                    <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-4 relative">
-                        <div className="max-w-3xl mx-auto text-center">
-                            <motion.div
-                                className="mb-8 inline-flex items-center gap-3 rounded-full border border-blue-100 bg-blue-50/50 px-4 py-1.5 shadow-sm"
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                            >
-                                <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-                                <span className="text-[10px] font-black uppercase tracking-[0.25em] text-blue-600">Get in touch</span>
-                            </motion.div>
-                            <motion.h1
-                                className="text-[clamp(3.5rem,8vw,6rem)] font-black tracking-tighter leading-[1] text-black text-gradient uppercase mb-10"
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.8 }}
-                            >
-                                Let's talk <br />
-                                <span className="text-blue-600">career.</span>
-                            </motion.h1>
-                            <motion.p
-                                className="text-xl font-medium text-zinc-400 mb-12 leading-relaxed max-w-xl mx-auto"
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ duration: 0.8, delay: 0.1 }}
-                            >
-                                Whether you have a question about features, pricing, or just want to say hi, our team is here for you.
-                            </motion.p>
+                <section className="relative overflow-hidden bg-[#F7F7FA] px-4 pb-20 pt-32 sm:px-6 sm:pt-[160px] lg:pb-[120px]">
+                    <div
+                        aria-hidden
+                        className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[linear-gradient(to_right,#EBEBF1_1px,transparent_1px),linear-gradient(to_bottom,#EBEBF1_1px,transparent_1px)] bg-[size:64px_64px] bg-[position:center_top] [mask-image:radial-gradient(ellipse_55%_60%_at_50%_30%,#000_30%,transparent_85%)]"
+                    />
+
+                    <div className="relative mx-auto grid max-w-[1200px] gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-20">
+                        <div data-rise-group className="lg:pt-4">
+                            <SectionChip>Contact</SectionChip>
+                            <h1 className="mt-6 text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-[#0B0B0D] sm:text-[60px] sm:leading-[64px]">
+                                Get in touch
+                            </h1>
+                            <p className="mt-6 max-w-[440px] text-[17px] leading-[27px] text-[#5B5C63] sm:text-lg sm:leading-7">
+                                Questions about a feature, billing or your account? Send us a message and we&apos;ll get back to you.
+                            </p>
+
+                            <div className="mt-10 space-y-3">
+                                <InfoRow icon={Clock} title="We usually reply within a day" body="Replies go to the email you enter in the form." />
+                                <InfoRow
+                                    icon={HelpCircle}
+                                    title="Looking for a quick answer?"
+                                    body={
+                                        <>
+                                            Most questions are covered in the{" "}
+                                            <Link href="/#faq" className="font-medium text-brand underline-offset-4 hover:underline">
+                                                FAQ
+                                            </Link>
+                                            .
+                                        </>
+                                    }
+                                />
+                            </div>
                         </div>
-                    </div>
-                </section>
 
-                {/* Contact Section */}
-                <section className="pb-32 lg:pb-48 relative">
-                    <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-4">
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-24 items-start">
-                            {/* Left Side: Info */}
-                            <motion.div
-                                className="space-y-16 flex flex-col items-center lg:items-start text-center lg:text-left"
-                                initial={{ opacity: 0, x: -20 }}
-                                whileInView={{ opacity: 1, x: 0 }}
-                                viewport={{ once: true }}
-                            >
-
-                                <div>
-                                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400 mb-10">Follow Our Journey</h3>
-                                    <div className="flex gap-4">
-                                        {[
-                                            { icon: Twitter, href: '#', label: 'Twitter' },
-                                            { icon: Linkedin, href: '#', label: 'LinkedIn' },
-                                            { icon: Github, href: '#', label: 'Github' }
-                                        ].map((social, idx) => (
-                                            <a
-                                                key={idx}
-                                                href={social.href}
-                                                className="group flex flex-col items-center gap-3 p-6 rounded-[2rem] border border-zinc-100 bg-white hover:border-blue-100 hover:bg-zinc-50 transition-all active:scale-95 w-32"
-                                            >
-                                                <social.icon className="h-6 w-6 text-zinc-400 group-hover:text-blue-600 transition-colors" />
-                                                <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400 group-hover:text-black">{social.label}</span>
-                                            </a>
-                                        ))}
+                        <motion.div
+                            initial={{ opacity: 0, y: 16 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.4 }}
+                            className="rounded-[28px] border border-line bg-white p-6 sm:p-10"
+                        >
+                            <form className="space-y-5" onSubmit={handleSubmit}>
+                                <div className="grid gap-5 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="contact-name" className={labelClass}>
+                                            Name
+                                        </label>
+                                        <input
+                                            id="contact-name"
+                                            type="text"
+                                            value={formData.name}
+                                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                            required
+                                            autoComplete="name"
+                                            placeholder="Your name"
+                                            className={fieldClass}
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label htmlFor="contact-email" className={labelClass}>
+                                            Email
+                                        </label>
+                                        <input
+                                            id="contact-email"
+                                            type="email"
+                                            value={formData.email}
+                                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                            required
+                                            autoComplete="email"
+                                            placeholder="you@example.com"
+                                            className={fieldClass}
+                                        />
                                     </div>
                                 </div>
-                            </motion.div>
-
-                            {/* Right Side: Form */}
-                            <motion.div
-                                className="relative"
-                                initial={{ opacity: 0, x: 20 }}
-                                whileInView={{ opacity: 1, x: 0 }}
-                                viewport={{ once: true }}
-                            >
-                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[110%] bg-blue-50/50 rounded-full blur-[100px] -z-10" />
-                                
-                                <div className="p-8 lg:p-16 rounded-[3rem] border border-zinc-100 bg-white relative z-10">
-                                    <form className="space-y-8" onSubmit={handleSubmit}>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                                            <div className="space-y-3">
-                                                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400 ml-4">Full Name</label>
-                                                <input
-                                                    type="text"
-                                                    value={formData.name}
-                                                    onChange={e => setFormData({ ...formData, name: e.target.value })}
-                                                    required
-                                                    placeholder="John Doe"
-                                                    className="w-full px-8 py-5 rounded-2xl bg-zinc-50 border border-zinc-50 text-black font-bold placeholder:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                                                />
-                                            </div>
-                                            <div className="space-y-3">
-                                                <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400 ml-4">Email Address</label>
-                                                <input
-                                                    type="email"
-                                                    value={formData.email}
-                                                    onChange={e => setFormData({ ...formData, email: e.target.value })}
-                                                    required
-                                                    placeholder="john@example.com"
-                                                    className="w-full px-8 py-5 rounded-2xl bg-zinc-50 border border-zinc-50 text-black font-bold placeholder:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                                                />
-                                            </div>
-                                        </div>
-                                        <div className="space-y-3">
-                                            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400 ml-4">Subject</label>
-                                            <input
-                                                type="text"
-                                                value={formData.subject}
-                                                onChange={e => setFormData({ ...formData, subject: e.target.value })}
-                                                placeholder="Support / Partnership"
-                                                className="w-full px-8 py-5 rounded-2xl bg-zinc-50 border border-zinc-50 text-black font-bold placeholder:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all"
-                                            />
-                                        </div>
-                                        <div className="space-y-3">
-                                            <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400 ml-4">Your Message</label>
-                                            <textarea
-                                                rows={5}
-                                                value={formData.message}
-                                                onChange={e => setFormData({ ...formData, message: e.target.value })}
-                                                required
-                                                placeholder="Tell us what's on your mind..."
-                                                className="w-full px-8 py-5 rounded-2xl bg-zinc-50 border border-zinc-50 text-black font-bold placeholder:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all resize-none"
-                                            />
-                                        </div>
-                                        
-                                        <button
-                                            type="submit"
-                                            disabled={isSubmitting}
-                                            className="w-full group inline-flex items-center justify-center gap-4 rounded-2xl bg-blue-600 px-10 py-6 text-sm font-black text-white hover:bg-blue-700 transition-all uppercase tracking-[0.25em] active:scale-[0.98] disabled:opacity-50"
-                                        >
-                                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                                            {isSubmitting ? "Sending..." : "Send Message"}
-                                        </button>
-                                        
-                                        <p className="text-[9px] font-black text-zinc-300 text-center uppercase tracking-widest">
-                                            We usually respond within 24 hours.
-                                        </p>
-                                    </form>
+                                <div className="space-y-1.5">
+                                    <label htmlFor="contact-subject" className={labelClass}>
+                                        Subject <span className="font-normal text-ink-4">(optional)</span>
+                                    </label>
+                                    <input
+                                        id="contact-subject"
+                                        type="text"
+                                        value={formData.subject}
+                                        onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                                        placeholder="e.g. Billing question"
+                                        className={fieldClass}
+                                    />
                                 </div>
-                            </motion.div>
-                        </div>
+                                <div className="space-y-1.5">
+                                    <label htmlFor="contact-message" className={labelClass}>
+                                        Message
+                                    </label>
+                                    <textarea
+                                        id="contact-message"
+                                        rows={6}
+                                        value={formData.message}
+                                        onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                                        required
+                                        placeholder="How can we help?"
+                                        className={cn(fieldClass, "h-auto resize-none py-3 leading-[22px]")}
+                                    />
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    disabled={isSubmitting}
+                                    className="inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-base font-medium text-white transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.98] disabled:opacity-60"
+                                >
+                                    {isSubmitting ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <Send className="h-[18px] w-[18px]" />}
+                                    {isSubmitting ? "Sending…" : "Send message"}
+                                </button>
+                            </form>
+                        </motion.div>
                     </div>
                 </section>
             </main>
-            
+
             <Footer />
+        </div>
+    );
+}
+
+const labelClass = "text-[13px] font-medium leading-[18px] text-ink-2";
+const fieldClass =
+    "h-[46px] w-full rounded-[10px] border border-line bg-white px-3.5 text-sm text-ink placeholder:text-ink-4 outline-none transition-colors hover:border-line-strong focus:border-brand focus:ring-4 focus:ring-brand/10";
+
+function InfoRow({ icon: Icon, title, body }: { icon: React.ComponentType<{ className?: string }>; title: string; body: React.ReactNode }) {
+    return (
+        <div className="flex max-w-[440px] items-start gap-3.5 rounded-2xl border border-line bg-white p-4">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-50 text-brand">
+                <Icon className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+                <div className="text-[15px] font-medium leading-[22px] text-ink">{title}</div>
+                <p className="mt-0.5 text-sm leading-5 text-ink-3">{body}</p>
+            </div>
         </div>
     );
 }

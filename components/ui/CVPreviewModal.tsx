@@ -1,35 +1,38 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, FileText } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 
+function humanise(key: string) {
+    return key
+        .replace(/_/g, " ")
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .replace(/^./, (c) => c.toUpperCase());
+}
+
 // Recursively renders the structured `parsed_data` of a CV.
-// Shared so cover-letter, proposals and optimizer can preview the resume
-// the user is about to select, to confirm they picked the right one.
-const DynamicCVRenderer = ({ data, depth = 0 }: { data: any; depth?: number }) => {
+// Shared so profile, cover letter, proposals, practice and the optimizer can preview
+// the resume the user is about to use, to confirm they picked the right one.
+export const DynamicCVRenderer = ({ data, depth = 0 }: { data: any; depth?: number }) => {
     if (data === null || data === undefined) return null;
 
     if (typeof data === "string" || typeof data === "number" || typeof data === "boolean") {
         const strVal = data.toString();
         if (strVal.length > 80) {
-            return (
-                <p className="text-sm leading-relaxed text-zinc-600 bg-zinc-50 p-4 rounded-xl border border-zinc-100 mt-1">
-                    {strVal}
-                </p>
-            );
+            return <p className="mt-1 whitespace-pre-line rounded-xl bg-soft p-4 text-sm leading-[22px] text-ink-2">{strVal}</p>;
         }
-        return <span className="text-sm font-semibold text-zinc-900">{strVal}</span>;
+        return <span className="text-sm font-medium text-ink">{strVal}</span>;
     }
 
     if (Array.isArray(data)) {
         if (data.length === 0) return null;
         if (typeof data[0] === "string" || typeof data[0] === "number") {
             return (
-                <div className="flex flex-wrap gap-2 mt-2">
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {data.map((item, idx) => (
-                        <span key={idx} className="px-3 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold border border-blue-100">
+                        <span key={idx} className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-deep">
                             {item}
                         </span>
                     ))}
@@ -37,9 +40,9 @@ const DynamicCVRenderer = ({ data, depth = 0 }: { data: any; depth?: number }) =
             );
         }
         return (
-            <div className="space-y-4 mt-3">
+            <div className="mt-2 space-y-3">
                 {data.map((item, idx) => (
-                    <div key={idx} className="bg-white border border-zinc-100 p-5 rounded-xl">
+                    <div key={idx} className="rounded-xl border border-line bg-white p-4">
                         <DynamicCVRenderer data={item} depth={depth + 1} />
                     </div>
                 ))}
@@ -49,20 +52,15 @@ const DynamicCVRenderer = ({ data, depth = 0 }: { data: any; depth?: number }) =
 
     if (typeof data === "object") {
         return (
-            <div className={cn(
-                "grid grid-cols-1 gap-x-8 gap-y-6 mt-2",
-                depth === 0 ? "md:grid-cols-2" : "md:grid-cols-1"
-            )}>
+            <div className={cn("mt-1 grid grid-cols-1 gap-x-8 gap-y-5", depth === 0 ? "md:grid-cols-2" : "md:grid-cols-1")}>
                 {Object.entries(data).map(([key, value]) => {
                     if (value === null || value === undefined || value === "") return null;
                     const isFullWidthText = typeof value === "string" && value.length > 150;
                     const isComplex = typeof value === "object";
                     const colSpan = (isFullWidthText || isComplex) && depth === 0 ? "md:col-span-2" : "";
-                    const title = key.replace(/([A-Z])/g, " $1").replace(/^./, (str) => str.toUpperCase());
-
                     return (
-                        <div key={key} className={cn("space-y-1.5", colSpan)}>
-                            <div className="text-[11px] font-black text-zinc-400 mb-2">{title}</div>
+                        <div key={key} className={cn("space-y-1", colSpan)}>
+                            <div className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-4">{humanise(key)}</div>
                             <DynamicCVRenderer data={value} depth={depth + 1} />
                         </div>
                     );
@@ -79,6 +77,13 @@ interface CVPreviewModalProps {
 }
 
 export default function CVPreviewModal({ cv, onClose }: CVPreviewModalProps) {
+    useEffect(() => {
+        if (!cv) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [cv, onClose]);
+
     return (
         <AnimatePresence>
             {cv && (
@@ -88,45 +93,50 @@ export default function CVPreviewModal({ cv, onClose }: CVPreviewModalProps) {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         onClick={onClose}
-                        className="absolute inset-0 bg-zinc-950/20 backdrop-blur-md"
+                        className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
                     />
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Resume preview"
+                        initial={{ opacity: 0, scale: 0.97, y: 12 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                        className="relative w-full max-w-5xl rounded-3xl bg-white overflow-hidden flex flex-col max-h-[90vh] border border-zinc-100"
+                        exit={{ opacity: 0, scale: 0.97, y: 12 }}
+                        transition={{ duration: 0.16 }}
+                        className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-20px_rgba(29,29,39,0.35)]"
                     >
-                        <div className="flex items-center justify-between border-b border-zinc-100 px-6 py-5 bg-white sticky top-0 z-10">
-                            <div className="flex items-center gap-4 min-w-0">
-                                <div className="h-11 w-11 shrink-0 flex items-center justify-center rounded-xl bg-blue-600 text-white">
+                        <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+                            <div className="flex min-w-0 items-center gap-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-brand-50 text-brand">
                                     <FileText className="h-5 w-5" />
-                                </div>
+                                </span>
                                 <div className="min-w-0">
-                                    <h2 className="text-lg font-black text-zinc-900 tracking-tight truncate">
+                                    <h2 className="truncate text-base font-semibold leading-[22px] text-ink">
                                         {cv.profile_name || cv.filename || "Resume preview"}
                                     </h2>
-                                    {cv.profile_name && cv.filename && (
-                                        <p className="text-[11px] font-bold text-zinc-400 mt-0.5 truncate">{cv.filename}</p>
-                                    )}
+                                    <p className="truncate text-[13px] leading-[18px] text-ink-3">
+                                        {cv.profile_name && cv.filename ? cv.filename : "What AI reads from this resume"}
+                                    </p>
                                 </div>
                             </div>
                             <button
                                 onClick={onClose}
-                                className="h-10 w-10 shrink-0 rounded-xl bg-blue-50 flex items-center justify-center text-blue-400 hover:bg-blue-100 hover:text-blue-900 transition-all"
+                                aria-label="Close"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line text-ink-3 transition-colors hover:bg-soft hover:text-ink"
                             >
-                                <X className="h-5 w-5" />
+                                <X className="h-4 w-4" />
                             </button>
                         </div>
 
-                        <div className="p-6 sm:p-8 overflow-y-auto bg-zinc-50/20">
+                        <div className="overflow-y-auto bg-canvas p-5 sm:p-6">
                             {cv.parsed_data ? (
-                                <div className="bg-white p-6 sm:p-10 rounded-2xl border border-zinc-100">
+                                <div className="rounded-2xl border border-line bg-white p-5 sm:p-7">
                                     <DynamicCVRenderer data={cv.parsed_data} />
                                 </div>
                             ) : (
-                                <div className="flex flex-col items-center justify-center text-center py-16">
-                                    <FileText className="h-8 w-8 text-zinc-200 mb-3" />
-                                    <p className="text-sm font-bold text-zinc-400">No preview available for this resume.</p>
+                                <div className="flex flex-col items-center justify-center py-16 text-center">
+                                    <FileText className="mb-3 h-7 w-7 text-ink-4" />
+                                    <p className="text-sm font-medium text-ink-3">No preview available for this resume yet.</p>
                                 </div>
                             )}
                         </div>

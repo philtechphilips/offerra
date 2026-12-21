@@ -1,27 +1,32 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
     Loader2,
-    ShieldCheck,
-    CheckCircle2,
-    ChevronLeft,
+    Check,
     User,
     ArrowRight,
     Lock,
     FileText,
+    FileWarning,
+    Link2Off,
+    PenLine,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
 import { apiAbsoluteUrl } from "@/app/lib/apiOrigin";
+import { Button, Chip } from "@/components/dashboard/ui";
+import { Logo } from "@/components/dashboard/Sidebar";
 
 const PdfEditor = dynamic(() => import("@/components/docsign/PdfEditor"), {
     ssr: false,
     loading: () => (
-        <div className="flex-1 flex items-center justify-center bg-zinc-100">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-canvas">
+            <Loader2 className="h-6 w-6 animate-spin text-brand" />
+            <p className="mt-3 text-sm font-medium text-ink-2">Opening the document…</p>
         </div>
     ),
 });
@@ -43,6 +48,50 @@ interface SignRequest {
             fields?: any[];
         };
     };
+}
+
+/** The backend stores this name on anonymous share links; don't greet people with it. */
+const PLACEHOLDER_RECEIVER = "Anonymous Signer";
+
+/** Page frame for everything except the editor: logo bar, centred content, small footer. */
+function GuestShell({ children }: { children: React.ReactNode }) {
+    return (
+        <div className="flex min-h-screen flex-col bg-canvas text-ink">
+            <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between gap-4 px-5 py-5 sm:px-8">
+                <Logo />
+                <Chip tone="gray" icon={Lock} className="border border-line bg-white">
+                    Private link
+                </Chip>
+            </header>
+            <main data-rise-group className="flex flex-1 items-center justify-center px-5 pb-12 pt-4 sm:px-8">{children}</main>
+            <footer className="pb-8 text-center text-xs text-ink-4">Powered by Offerra DocSign</footer>
+        </div>
+    );
+}
+
+function StatusCard({
+    icon: Icon,
+    tone,
+    title,
+    children,
+    footer,
+}: {
+    icon: React.ComponentType<{ className?: string }>;
+    tone: string;
+    title: string;
+    children: React.ReactNode;
+    footer?: React.ReactNode;
+}) {
+    return (
+        <div className="w-full max-w-[440px] rounded-2xl border border-line bg-white p-6 text-center sm:p-8">
+            <span className={`mx-auto flex h-12 w-12 items-center justify-center rounded-xl ${tone}`}>
+                <Icon className="h-[22px] w-[22px]" />
+            </span>
+            <h1 className="mt-4 text-xl font-semibold leading-7 tracking-[-0.015em] text-ink">{title}</h1>
+            <p className="mx-auto mt-2 max-w-[340px] text-sm leading-[21px] text-ink-3">{children}</p>
+            {footer}
+        </div>
+    );
 }
 
 export default function GuestSignPage() {
@@ -94,176 +143,148 @@ export default function GuestSignPage() {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center bg-[#fafafa]">
-                <div className="h-16 w-16 rounded-3xl bg-white border border-zinc-100 flex items-center justify-center shadow-xl animate-pulse">
-                    <img src="/logo.png" alt="Offerra" className="h-8 w-8 grayscale" />
+            <GuestShell>
+                <div className="flex flex-col items-center" role="status">
+                    <Loader2 className="h-6 w-6 animate-spin text-brand" />
+                    <p className="mt-3 text-sm font-medium text-ink-2">Loading the signing request…</p>
                 </div>
-                <p className="mt-8 text-xs font-black text-zinc-400 uppercase tracking-[0.3em] animate-pulse">Secure Signing Room</p>
-            </div>
+            </GuestShell>
         );
     }
 
     if (!signRequest) {
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-50 p-6 text-center">
-                <div className="h-20 w-20 rounded-3xl bg-white border border-zinc-100 flex items-center justify-center mb-8 shadow-sm">
-                    <ShieldCheck className="h-8 w-8 text-red-500" />
-                </div>
-                <h2 className="text-xl font-black text-zinc-900 mb-2">Access Denied</h2>
-                <p className="text-sm text-zinc-400 max-w-xs mx-auto">This sign request either doesn&apos;t exist or has expired for security reasons.</p>
-            </div>
+            <GuestShell>
+                <StatusCard icon={Link2Off} tone="bg-danger-bg text-danger" title="This link doesn't work">
+                    It may have expired, or the document has already been signed. Ask the sender for a new link.
+                </StatusCard>
+            </GuestShell>
         );
     }
 
+    const sender = signRequest.user.name;
+
     if (legacyVirtual) {
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-50 p-6 text-center">
-                <div className="h-20 w-20 rounded-3xl bg-white border border-zinc-100 flex items-center justify-center mb-8 shadow-sm">
-                    <FileText className="h-8 w-8 text-amber-500" />
-                </div>
-                <h2 className="text-xl font-black text-zinc-900 mb-2">Unsupported document format</h2>
-                <p className="text-sm text-zinc-500 max-w-md mx-auto leading-relaxed">
-                    This link points to an old HTML-based contract that is no longer supported. Ask{" "}
-                    <span className="font-bold text-zinc-800">{signRequest.user.name}</span> to create a PDF in DocSign and send a new signing link.
-                </p>
-            </div>
+            <GuestShell>
+                <StatusCard icon={FileWarning} tone="bg-warn-bg text-warn" title="This document can't be opened">
+                    It uses an older format that DocSign no longer supports. Ask{" "}
+                    <span className="font-medium text-ink">{sender}</span> to upload it as a PDF and send you a new link.
+                </StatusCard>
+            </GuestShell>
         );
     }
 
     if (hasSigned) {
         return (
-            <div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-zinc-900">
-                <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="max-w-md w-full text-center">
-                    <div className="h-24 w-24 rounded-[2.5rem] bg-emerald-50 text-emerald-500 flex items-center justify-center mx-auto mb-8">
-                        <CheckCircle2 className="h-10 w-10" />
-                    </div>
-                    <h1 className="text-3xl font-black mb-4 tracking-tight">Successfully Signed!</h1>
-                    <p className="text-zinc-500 font-medium leading-relaxed mb-10">
-                        You have successfully signed the document. {signRequest.user.name} has been notified and will receive the final copy.
-                    </p>
-                    <div className="bg-zinc-50 rounded-3xl p-8 border border-zinc-100 flex items-center gap-4 group cursor-pointer hover:bg-zinc-100 transition-all">
-                        <div className="h-12 w-12 rounded-2xl bg-white border border-zinc-200 flex items-center justify-center shrink-0">
-                            <img src="/logo.png" alt="Offerra" className="h-6 w-6" />
-                        </div>
-                        <div className="text-left leading-tight">
-                            <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Signed with</p>
-                            <p className="text-sm font-black">Offerra DocSign Pro</p>
-                        </div>
-                        <ArrowRight className="h-4 w-4 text-zinc-300 ml-auto group-hover:text-blue-600 group-hover:translate-x-1 transition-all" />
-                    </div>
+            <GuestShell>
+                <motion.div initial={{ scale: 0.97, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="flex w-full justify-center">
+                    <StatusCard
+                        icon={Check}
+                        tone="bg-ok-bg text-ok"
+                        title="Document signed"
+                        footer={
+                            <Link
+                                href="/"
+                                className="group mt-6 flex items-center gap-3 rounded-xl border border-line bg-soft/60 p-3.5 text-left transition-colors hover:bg-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
+                            >
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white">
+                                    <img src="/logo.png" alt="" className="h-6 w-6 object-contain" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block text-[13px] leading-[18px] text-ink-3">Signed with</span>
+                                    <span className="block text-sm font-semibold leading-5 text-ink">Offerra DocSign</span>
+                                </span>
+                                <ArrowRight className="h-4 w-4 text-ink-4 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
+                            </Link>
+                        }
+                    >
+                        Thanks for signing <span className="font-medium text-ink">{signRequest.document.name}</span>.{" "}
+                        {sender} can now see the signed copy in DocSign.
+                    </StatusCard>
                 </motion.div>
-                <p className="mt-12 text-[10px] font-black text-zinc-300 uppercase tracking-[0.5em]">Powered by Offerra · 2026</p>
-            </div>
+            </GuestShell>
         );
     }
 
+    const receiver = signRequest.receiver_name && signRequest.receiver_name !== PLACEHOLDER_RECEIVER ? signRequest.receiver_name : null;
+
     return (
-        <div className="min-h-screen bg-zinc-50 flex flex-col font-sans text-zinc-900">
-            <AnimatePresence mode="wait">
-                {view === "welcome" ? (
-                    <motion.div
-                        key="welcome"
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -20 }}
-                        className="flex-1 flex items-center justify-center p-6"
-                    >
-                        <div className="max-w-2xl w-full">
-                            <div className="flex items-center justify-between mb-12">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-10 w-10 rounded-xl bg-white flex items-center justify-center border border-zinc-100 shadow-sm">
-                                        <img src="/logo.png" alt="Offerra" className="h-5 w-5" />
-                                    </div>
-                                    <span className="text-lg font-black tracking-tight uppercase">
-                                        Offerra<span className="text-blue-600">.</span>
+        <AnimatePresence mode="wait">
+            {view === "welcome" ? (
+                <motion.div
+                    key="welcome"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -12 }}
+                    transition={{ duration: 0.2 }}
+                >
+                    <GuestShell>
+                        <div className="w-full max-w-[520px] rounded-2xl border border-line bg-white p-6 sm:p-8">
+                            <Chip tone="blue" icon={PenLine}>
+                                Signature request
+                            </Chip>
+                            <h1 className="mt-4 text-[28px] font-medium leading-[34px] tracking-[-0.025em] text-ink sm:text-[32px] sm:leading-[38px]">
+                                {receiver ? `Hi ${receiver}, please review and sign` : "Please review and sign"}
+                            </h1>
+                            <p className="mt-2 text-sm leading-[21px] text-ink-3">
+                                {sender} sent you a document. Fill in any fields, add your signature, then submit it.
+                            </p>
+
+                            <dl className="mt-6 divide-y divide-line rounded-xl border border-line">
+                                <div className="flex items-center gap-3 px-4 py-3.5">
+                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-soft text-ink-3">
+                                        <User className="h-4 w-4" />
                                     </span>
-                                </div>
-                                <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 text-blue-600 text-[10px] font-black uppercase tracking-wider">
-                                    <Lock className="h-3 w-3" />
-                                    End-to-End Encrypted
-                                </div>
-                            </div>
-
-                            <div className="bg-white rounded-[3rem] p-10 lg:p-14 border border-zinc-100 shadow-[0_40px_100px_rgba(0,0,0,0.04)] relative">
-                                <span className="text-[11px] font-black text-zinc-400 uppercase tracking-[0.2em] mb-4 block">Signature Request</span>
-                                <h1 className="text-4xl lg:text-5xl font-black tracking-tight mb-8 leading-[1.1]">
-                                    Hello {signRequest.receiver_name || "there"}, <br />
-                                    Please review & sign.
-                                </h1>
-
-                                <div className="space-y-6 mb-12">
-                                    <div className="flex items-start gap-4 text-left">
-                                        <div className="h-12 w-12 rounded-2xl bg-zinc-50 flex items-center justify-center shrink-0">
-                                            <User className="h-5 w-5 text-zinc-400" />
-                                        </div>
-                                        <div>
-                                            <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-none mb-1">Sender</p>
-                                            <p className="text-sm font-black">{signRequest.user.name}</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-start gap-4 text-left">
-                                        <div className="h-12 w-12 rounded-2xl bg-zinc-50 flex items-center justify-center shrink-0">
-                                            <FileText className="h-5 w-5 text-zinc-400" />
-                                        </div>
-                                        <div>
-                                            <p className="text-[10px] font-black text-zinc-400 uppercase tracking-widest leading-none mb-1">Document</p>
-                                            <p className="text-sm font-black">{signRequest.document.name}</p>
-                                        </div>
+                                    <div className="min-w-0">
+                                        <dt className="text-[13px] leading-[18px] text-ink-3">From</dt>
+                                        <dd className="truncate text-sm font-medium leading-5 text-ink">{sender}</dd>
                                     </div>
                                 </div>
+                                <div className="flex items-center gap-3 px-4 py-3.5">
+                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-line bg-white text-danger">
+                                        <FileText className="h-4 w-4" />
+                                    </span>
+                                    <div className="min-w-0">
+                                        <dt className="text-[13px] leading-[18px] text-ink-3">Document</dt>
+                                        <dd className="truncate text-sm font-medium leading-5 text-ink">{signRequest.document.name}</dd>
+                                    </div>
+                                </div>
+                            </dl>
 
-                                <button
-                                    onClick={() => setView("sign")}
-                                    className="w-full h-16 bg-blue-600 text-white rounded-2xl font-black text-sm shadow-xl shadow-blue-600/20 hover:bg-blue-700 transition-all flex items-center justify-center gap-3 active:scale-95"
-                                >
-                                    Review Document
-                                    <ArrowRight className="h-5 w-5" />
-                                </button>
-                            </div>
+                            <Button variant="primary" size="lg" onClick={() => setView("sign")} className="mt-6 w-full focus-visible:ring-4 focus-visible:ring-brand/20">
+                                Review document
+                                <ArrowRight className="h-4 w-4" />
+                            </Button>
                         </div>
-                    </motion.div>
-                ) : (
-                    <motion.div
-                        key="sign"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="flex-1 flex flex-col h-screen"
-                    >
-                        <div className="h-16 flex items-center justify-between px-6 bg-white border-b border-zinc-100 shrink-0 shadow-sm z-50">
-                            <div className="flex items-center gap-4">
-                                <button onClick={() => setView("welcome")} className="p-2 rounded-full hover:bg-zinc-50 transition-colors">
-                                    <ChevronLeft className="h-5 w-5" />
-                                </button>
-                                <span className="text-[10px] font-black text-zinc-400 uppercase tracking-widest px-2 py-1 bg-zinc-50 rounded">
-                                    Signing for {signRequest.user.name}
-                                </span>
-                            </div>
-
-                            <div className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-600 text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                                <div className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
-                                Secure Room
-                            </div>
+                    </GuestShell>
+                </motion.div>
+            ) : (
+                <motion.div
+                    key="sign"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                >
+                    {fileUrl ? (
+                        <PdfEditor
+                            guestToken={token}
+                            documentId={signRequest.document.id}
+                            pdfUrl={fileUrl}
+                            initialFields={pdfFields}
+                            title={signRequest.document.name}
+                            subtitle={`From ${sender}`}
+                            onSaved={() => {}}
+                            onGuestSubmitted={handleSignComplete}
+                            onClose={() => setView("welcome")}
+                        />
+                    ) : (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-canvas">
+                            <Loader2 className="h-6 w-6 animate-spin text-brand" />
                         </div>
-
-                        {fileUrl ? (
-                            <PdfEditor
-                                guestToken={token}
-                                documentId={signRequest.document.id}
-                                pdfUrl={fileUrl}
-                                initialFields={pdfFields}
-                                onSaved={() => {}}
-                                onGuestSubmitted={handleSignComplete}
-                                onClose={() => setView("welcome")}
-                            />
-                        ) : (
-                            <div className="flex-1 flex items-center justify-center bg-zinc-100">
-                                <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-                            </div>
-                        )}
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </div>
+                    )}
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 }

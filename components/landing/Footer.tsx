@@ -1,89 +1,95 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Mail, Globe, MapPin, Twitter, Linkedin, Github, Send, Sparkles, Phone, MessageCircle } from "lucide-react";
-import Link from 'next/link';
+import Link from "next/link";
+import { CHROME_STORE_URL } from "@/app/lib/constants";
+import { useBillingEnabled } from "@/app/lib/useBillingEnabled";
+import { Logo } from "@/components/dashboard/Sidebar";
+
+const COLUMNS = [
+    {
+        title: "Product",
+        links: [
+            { label: "Features", href: "/#features" },
+            { label: "Chrome extension", href: CHROME_STORE_URL, external: true },
+            { label: "How it works", href: "/#how-it-works" },
+            { label: "Pricing", href: "/#pricing" },
+        ],
+    },
+    {
+        title: "Resources",
+        links: [
+            { label: "FAQ", href: "/#faq" },
+            { label: "Contact", href: "/contact" },
+        ],
+    },
+    {
+        title: "Legal",
+        links: [
+            { label: "Privacy", href: "/privacy" },
+            { label: "Terms", href: "/terms" },
+        ],
+    },
+];
 
 export function Footer() {
+    const billingEnabled = useBillingEnabled();
+
     return (
-        <footer className="py-24 lg:py-32 border-t border-zinc-100 bg-white relative overflow-hidden">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-zinc-100 to-transparent" />
-          
-          <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-4">
-            <div className="flex flex-col lg:flex-row justify-between gap-24 lg:gap-32 items-center lg:items-start text-center lg:text-left">
-              {/* Brand Column */}
-              <div className="flex flex-col items-center lg:items-start max-w-sm">
-                <Link href="/" className="flex items-center gap-1.5 mb-8 group transition-all active:scale-95">
-                  <div className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden">
-                    <img src="/logo.png" alt="Offerra Logo" className="h-full w-full object-contain p-1.5" />
-                  </div>
-                  <span className="text-2xl font-black tracking-tighter text-black">Offerra<span className="text-blue-600">.</span></span>
-                </Link>
-                <p className="text-base font-medium text-zinc-400 leading-relaxed mb-10">
-                  The intelligent command center for modern career progression. We help top talent land their dream roles using world-class AI.
-                </p>
-                <div className="flex gap-4">
-                  {[
-                    { icon: Twitter, href: '#' },
-                    { icon: Linkedin, href: '#' },
-                    { icon: Github, href: '#' }
-                  ].map((social, idx) => (
-                    <a 
-                      key={idx} 
-                      href={social.href} 
-                      className="h-10 w-10 rounded-xl bg-zinc-50 border border-zinc-100 flex items-center justify-center text-zinc-400 hover:text-blue-600 hover:border-blue-100 hover:bg-white transition-all active:scale-90"
-                    >
-                      <social.icon className="h-4 w-4" />
-                    </a>
-                  ))}
-                </div>
-              </div>
+        <footer className="overflow-hidden border-t border-[#EDEDF0] bg-white px-4 pt-14 sm:px-6 sm:pt-16">
+            <div className="mx-auto max-w-[1200px]">
+                <div data-reveal-group className="flex flex-col gap-12 lg:flex-row lg:justify-between">
+                    <div className="max-w-[340px] space-y-5">
+                        <Logo />
+                        <p className="text-base leading-[25px] text-[#55565D]">
+                            The calm command center for your job search — from first click to signed offer.
+                        </p>
+                    </div>
 
-              {/* Links Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-16 lg:gap-24 w-full lg:w-auto">
-                <div>
-                  <h4 className="text-[10px] font-black uppercase tracking-[0.25em] text-black mb-8">Product</h4>
-                  <div className="flex flex-col gap-4">
-                    {[
-                      { label: 'Features', href: '/#features' },
-                      { label: 'Extension', href: '/#extension' },
-                      { label: 'Process', href: '/#how-it-works' },
-                      { label: 'Pricing', href: '/#pricing' }
-                    ].map((item) => (
-                      <a key={item.label} href={item.href} className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-blue-600 transition-colors">{item.label}</a>
-                    ))}
-                  </div>
+                    <div className="grid grid-cols-2 gap-x-16 gap-y-10 sm:grid-cols-3 lg:gap-x-[88px]">
+                        {COLUMNS.map((col) => (
+                            <div key={col.title}>
+                                <div className="text-sm font-medium leading-5 text-[#8A8B95]">{col.title}</div>
+                                <ul className="mt-3.5 space-y-3.5">
+                                    {col.links.map((l) => (
+                                        <li key={l.label}>
+                                            {"external" in l && l.external ? (
+                                                <a
+                                                    href={l.href}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="text-[15px] font-medium leading-[22px] text-[#0B0B0D] hover:text-brand"
+                                                >
+                                                    {l.label}
+                                                </a>
+                                            ) : l.href.startsWith("/#") ? (
+                                                <a href={l.href} className="text-[15px] font-medium leading-[22px] text-[#0B0B0D] hover:text-brand">
+                                                    {l.label}
+                                                </a>
+                                            ) : (
+                                                <Link href={l.href} className="text-[15px] font-medium leading-[22px] text-[#0B0B0D] hover:text-brand">
+                                                    {l.label}
+                                                </Link>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ))}
+                    </div>
                 </div>
-                <div>
-                  <h4 className="text-[10px] font-black uppercase tracking-[0.25em] text-black mb-8">Resources</h4>
-                  <div className="flex flex-col gap-4">
-                    {['FAQ', 'Support', 'Contact', 'API'].map((item) => (
-                      <a key={item} href={item === 'Contact' ? '/contact' : '#'} className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-blue-600 transition-colors">{item}</a>
-                    ))}
-                  </div>
+
+                <div className="mt-14 flex flex-col gap-2 text-sm leading-5 text-[#55565D] sm:flex-row sm:justify-between">
+                    <span>© {new Date().getFullYear()} Offerra AI. All rights reserved.</span>
+                    {billingEnabled === false && <span>Free during beta · No credit card needed</span>}
                 </div>
-                <div className="col-span-2 sm:col-span-1">
-                  <h4 className="text-[10px] font-black uppercase tracking-[0.25em] text-black mb-8">Compliance</h4>
-                  <div className="flex flex-col gap-4">
-                    {[
-                      { label: 'Privacy', href: '/privacy' },
-                      { label: 'Terms', href: '/terms' }
-                    ].map((item) => (
-                      <Link key={item.label} href={item.href} className="text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-blue-600 transition-colors">{item.label}</Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
             </div>
 
-            {/* Bottom Bar */}
-            <div className="mt-24 pt-12 border-t border-zinc-50 flex flex-col sm:flex-row justify-between items-center gap-8">
-              <div className="text-[9px] font-black text-zinc-300 uppercase tracking-[0.3em] flex items-center gap-2">
-                <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                © {new Date().getFullYear()} Offerra AI.
-              </div>
+            {/* Oversized wordmark, cropped by the bottom of the page */}
+            <div aria-hidden data-reveal className="mx-auto mt-16 h-[13vw] max-h-[220px] max-w-[1200px] select-none overflow-hidden">
+                <div className="wordmark whitespace-nowrap text-center text-[21vw] leading-[0.8] text-[#EEF1FE]! min-[1440px]:text-[300px]">
+                    Offerra<span className="text-[#DDE5FF]">.</span>
+                </div>
             </div>
-          </div>
         </footer>
     );
 }

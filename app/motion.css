@@ -1,0 +1,35 @@
+/* Entrance motion for the whole app. Kept apart from globals.css so it is easy to find and tune. */
+
+/* Scroll reveal (components/ScrollReveal.tsx): content fades up once as it scrolls into view. Only on
+   screens and without reduced motion, so print and reduced-motion users always see everything. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-reveal]:not([data-revealed]),
+  [data-reveal-group] > :not([data-revealed]) {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  [data-reveal="fade"]:not([data-revealed]) { transform: none; }
+  [data-reveal="scale"]:not([data-revealed]) { transform: translateY(16px) scale(0.965); }
+
+  [data-reveal][data-revealed]:not([data-reveal-done]),
+  [data-reveal-group] > [data-revealed]:not([data-reveal-done]) {
+    transition:
+      opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+      transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  }
+}
+
+/* The hero is on screen at load, so it rises in as the page opens instead. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-rise-group] > * { animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  [data-rise-group] > :nth-child(2) { animation-delay: 80ms; }
+  [data-rise-group] > :nth-child(3) { animation-delay: 160ms; }
+  [data-rise-group] > :nth-child(4) { animation-delay: 240ms; }
+  [data-rise-group] > :nth-child(5) { animation-delay: 320ms; }
+  [data-rise-group] > :nth-child(n + 6) { animation-delay: 400ms; }
+  [data-rise] { animation: rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--rise-delay, 0ms) both; }
+}

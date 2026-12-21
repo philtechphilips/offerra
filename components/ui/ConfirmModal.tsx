@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertTriangle, Loader2, X } from "lucide-react";
+import { AlertTriangle, HelpCircle, Loader2, X } from "lucide-react";
+import { cn } from "@/app/lib/utils";
 
 interface ConfirmModalProps {
     isOpen: boolean;
@@ -11,6 +13,8 @@ interface ConfirmModalProps {
     description: string;
     confirmLabel?: string;
     isLoading?: boolean;
+    /** "danger" for deleting or clearing things; "primary" for anything else. */
+    tone?: "danger" | "primary";
 }
 
 export function ConfirmModal({
@@ -21,7 +25,17 @@ export function ConfirmModal({
     description,
     confirmLabel = "Delete",
     isLoading = false,
+    tone = "danger",
 }: ConfirmModalProps) {
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKey = (e: KeyboardEvent) => e.key === "Escape" && !isLoading && onClose();
+        document.addEventListener("keydown", onKey);
+        return () => document.removeEventListener("keydown", onKey);
+    }, [isOpen, isLoading, onClose]);
+
+    const Icon = tone === "danger" ? AlertTriangle : HelpCircle;
+
     return (
         <AnimatePresence>
             {isOpen && (
@@ -30,54 +44,63 @@ export function ConfirmModal({
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        onClick={onClose}
-                        className="fixed inset-0 bg-black/60 backdrop-blur-md"
+                        onClick={() => !isLoading && onClose()}
+                        className="fixed inset-0 bg-ink/40 backdrop-blur-sm"
                     />
 
                     <motion.div
-                        initial={{ opacity: 0, scale: 0.95, y: 16 }}
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="confirm-title"
+                        aria-describedby="confirm-description"
+                        initial={{ opacity: 0, scale: 0.97, y: 12 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: 16 }}
-                        transition={{ duration: 0.18 }}
-                        className="relative w-full max-w-md bg-white rounded-3xl overflow-hidden border border-zinc-100 shadow-xl"
+                        exit={{ opacity: 0, scale: 0.97, y: 12 }}
+                        transition={{ duration: 0.16 }}
+                        className="relative w-full max-w-md overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-20px_rgba(29,29,39,0.35)]"
                     >
-                        {/* Header */}
-                        <div className="flex items-start justify-between p-6 pb-0">
-                            <div className="flex items-center gap-3">
-                                <div className="h-10 w-10 rounded-2xl bg-red-50 flex items-center justify-center shrink-0">
-                                    <AlertTriangle className="h-5 w-5 text-red-500" />
-                                </div>
-                                <h2 className="text-base font-black text-zinc-900 uppercase tracking-tight">
+                        <div className="flex items-start gap-3.5 p-6 pb-0">
+                            <span
+                                className={cn(
+                                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                                    tone === "danger" ? "bg-danger-bg text-danger" : "bg-brand-50 text-brand"
+                                )}
+                            >
+                                <Icon className="h-5 w-5" />
+                            </span>
+                            <div className="min-w-0 flex-1 pt-0.5">
+                                <h2 id="confirm-title" className="text-base font-semibold leading-[22px] text-ink">
                                     {title}
                                 </h2>
+                                <p id="confirm-description" className="mt-1.5 text-sm leading-[21px] text-ink-3">
+                                    {description}
+                                </p>
                             </div>
                             <button
                                 onClick={onClose}
                                 disabled={isLoading}
-                                className="h-8 w-8 rounded-xl bg-zinc-50 flex items-center justify-center text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 transition-all disabled:opacity-40"
+                                aria-label="Close"
+                                className="-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-4 transition-colors hover:bg-soft hover:text-ink disabled:opacity-40"
                             >
                                 <X className="h-4 w-4" />
                             </button>
                         </div>
 
-                        {/* Body */}
-                        <div className="px-6 pt-4 pb-6">
-                            <p className="text-sm text-zinc-500 leading-relaxed">{description}</p>
-                        </div>
-
-                        {/* Footer */}
-                        <div className="px-6 pb-6 flex gap-3">
+                        <div className="flex gap-2.5 p-6">
                             <button
                                 onClick={onClose}
                                 disabled={isLoading}
-                                className="flex-1 h-10 rounded-xl border border-zinc-200 bg-white text-sm font-bold text-zinc-700 hover:bg-zinc-50 transition-all disabled:opacity-40"
+                                className="h-[42px] flex-1 rounded-[10px] border border-line-strong bg-white text-sm font-medium text-ink transition-colors hover:bg-soft disabled:opacity-40"
                             >
                                 Cancel
                             </button>
                             <button
                                 onClick={onConfirm}
                                 disabled={isLoading}
-                                className="flex-1 h-10 rounded-xl bg-red-500 text-sm font-bold text-white hover:bg-red-600 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                                className={cn(
+                                    "flex h-[42px] flex-1 items-center justify-center gap-2 rounded-[10px] text-sm font-medium text-white transition-colors disabled:opacity-60",
+                                    tone === "danger" ? "bg-danger hover:bg-[#A8380A]" : "bg-brand hover:bg-brand-deep"
+                                )}
                             >
                                 {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
                                 {confirmLabel}

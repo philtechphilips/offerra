@@ -1,104 +1,97 @@
-"use client";
+import { cn } from "@/app/lib/utils";
 
-import { motion } from "framer-motion";
-import { Quote, Sparkles } from "lucide-react";
-
-const testimonials = [
+const QUOTES = [
     {
         name: "Adaeze Okonkwo",
         role: "Software Engineer",
         text: "I was tracking applications in a spreadsheet before this. Offerra keeps everything in one place and the AI resume tips actually helped me tighten up my CV for each role.",
-        accent: { bg: "bg-blue-50", text: "text-blue-600", ring: "ring-blue-100" },
-    },
-    {
-        name: "Tunde Bakare",
-        role: "Product Designer",
-        text: "The interview prep section gave me good questions to practice with before my last two interviews. It's a solid way to organize your prep without overthinking it.",
-        accent: { bg: "bg-emerald-50", text: "text-emerald-600", ring: "ring-emerald-100" },
+        tone: "bg-[#EEF1FE] text-[#1B3FC7]",
     },
     {
         name: "Chinaza Eze",
         role: "DevOps Engineer",
-        text: "I liked that it auto-fills job details from listings. Saves the copy-paste work and helps me stay on top of where I've applied without losing track.",
-        accent: { bg: "bg-amber-50", text: "text-amber-600", ring: "ring-amber-100" },
+        text: "I liked that it auto-fills job details from listings. Saves the copy-paste work and helps me stay on top of where I’ve applied without losing track.",
+        tone: "bg-[#FEF3E2] text-[#B45309]",
+    },
+    {
+        name: "Tunde Bakare",
+        role: "Product Designer",
+        text: "The interview prep section gave me good questions to practise with before my last two interviews. It’s a solid way to organise your prep without overthinking it.",
+        tone: "bg-[#E7F6EC] text-[#15803D]",
     },
 ];
 
-function getInitials(name: string): string {
-    return name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() ?? "")
-        .join("");
-}
+const initials = (name: string) =>
+    name
+        .split(" ")
+        .map((p) => p[0])
+        .join("")
+        .slice(0, 2);
 
-export function Testimonials() {
+function QuoteCard({ q }: { q: (typeof QUOTES)[number] }) {
     return (
-        <section id="testimonials" className="py-24 lg:py-32 relative bg-white overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-zinc-100/60 to-transparent" />
-            <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-4 relative">
-                <div className="flex flex-col items-center text-center mb-24 max-w-2xl mx-auto">
-                    <motion.div
-                        className="mb-8 flex items-center justify-center gap-2 rounded-full border border-blue-100 bg-blue-50/50 px-4 py-1.5"
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        whileInView={{ opacity: 1, scale: 1 }}
-                        viewport={{ once: true }}
-                    >
-                        <Sparkles className="h-3.5 w-3.5 text-blue-600 animate-pulse" />
-                        <span className="text-[10px] font-black uppercase tracking-[0.25em] text-blue-600">The Social Proof</span>
-                    </motion.div>
-                    <motion.h2
-                        className="text-[clamp(2rem,6vw,3.8rem)] font-black leading-[1.1] tracking-tighter mb-10 text-black text-gradient"
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-                    >
-                        Master <span className="italic">the modern</span> job hunt.
-                    </motion.h2>
-                    <motion.p
-                        className="text-lg sm:text-xl font-medium text-zinc-400 leading-relaxed max-w-2xl"
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-                    >
-                        See what job seekers are saying about Offerra — and how it changed their search.
-                    </motion.p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {testimonials.map((test, idx) => (
-                        <motion.div
-                            key={idx}
-                            className="group relative flex flex-col p-8 rounded-2xl border border-zinc-100 bg-white hover:bg-zinc-50/50 transition-all duration-500 hover:border-blue-100"
-                            initial={{ opacity: 0, y: 30 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.8, delay: idx * 0.15, ease: [0.16, 1, 0.3, 1] }}
-                        >
-                            <Quote className="h-10 w-10 text-blue-600/10 mb-8 transition-transform group-hover:scale-110 group-hover:text-blue-600/20" />
-                            <p className="text-lg font-semibold text-black mb-10 leading-[1.3]  tracking-[0.03em]">&quot;{test.text}&quot;</p>
-                            <div className="mt-auto flex items-center gap-5">
-                                <div
-                                    className={`h-12 w-12 rounded-2xl flex items-center justify-center ring-4 ring-white border border-zinc-100 ${test.accent.bg}`}
-                                    aria-hidden="true"
-                                >
-                                    <span className={`text-sm font-black ${test.accent.text}`}>
-                                        {getInitials(test.name)}
-                                    </span>
-                                </div>
-                                <div className="leading-tight">
-                                    <div className="text-sm font-black tracking-tight text-black uppercase tracking-[0.05em]">{test.name}</div>
-                                    <div className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mt-1">{test.role}</div>
-                                </div>
-                            </div>
-                        </motion.div>
-                    ))}
-                </div>
-            </div>
-        </section>
+        <figure className="rounded-2xl border border-[#EEEEF3] bg-[#FAFAFC] p-[18px] shadow-[0_1px_2px_rgba(11,11,13,0.03)]">
+            <figcaption className="flex items-center gap-3">
+                <span className={cn("flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-xs font-semibold", q.tone)}>
+                    {initials(q.name)}
+                </span>
+                <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium leading-5 text-[#0B0B0D]">{q.name}</span>
+                    <span className="block truncate text-[13px] leading-[18px] text-[#73747B]">{q.role}</span>
+                </span>
+            </figcaption>
+            <blockquote className="mt-3.5 text-[15px] leading-[22px] text-[#3B3A4F]">{q.text}</blockquote>
+        </figure>
     );
 }
 
+export function Testimonials() {
+    // Figma "Testimonials / Wall": seven columns, alternating up and down, one loop every 28s.
+    const columns = Array.from({ length: 7 }, (_, c) => {
+        const order = [...QUOTES.slice(c % 3), ...QUOTES.slice(0, c % 3)];
+        return [...order, ...order];
+    });
+
+    return (
+        <section aria-labelledby="love-title" className="relative h-[720px] overflow-hidden bg-white sm:h-[880px]">
+            {/* The wall of cards is decoration; the quotes are listed once below for screen readers. */}
+            <div aria-hidden data-reveal="fade" className="absolute inset-0 flex justify-center gap-4 px-4">
+                {columns.map((col, c) => (
+                    <div key={c} className={cn("w-[232px] shrink-0", c >= 4 ? "hidden lg:block" : c >= 2 && "hidden sm:block")}>
+                        <div className={cn("space-y-4", c % 2 === 0 ? "marquee-up" : "marquee-down")} style={{ animationDuration: "28s", animationDelay: `-${[0, 1.1, 0.4, 1.6, 0.8, 2, 1.2][c]}s` }}>
+                            {[...col, ...col].map((q, i) => (
+                                <QuoteCard key={i} q={q} />
+                            ))}
+                        </div>
+                    </div>
+                ))}
+            </div>
+
+            {/* Fade to white towards the middle and the edges */}
+            <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_95%_26%_at_50%_50%,#FFFFFF_55%,rgba(255,255,255,0.8)_75%,rgba(255,255,255,0)_100%),linear-gradient(to_bottom,#FFFFFF_0%,rgba(255,255,255,0)_14%,rgba(255,255,255,0)_86%,#FFFFFF_100%)] sm:bg-[radial-gradient(ellipse_42%_34%_at_50%_50%,#FFFFFF_45%,rgba(255,255,255,0.75)_70%,rgba(255,255,255,0)_100%),linear-gradient(to_bottom,#FFFFFF_0%,rgba(255,255,255,0)_14%,rgba(255,255,255,0)_86%,#FFFFFF_100%)]"
+            />
+
+            <div className="absolute inset-0 flex items-center justify-center px-6">
+                <h2
+                    id="love-title"
+                    data-reveal="scale"
+                    className="text-center text-[36px] font-medium leading-[42px] tracking-[-0.03em] sm:text-[52px] sm:leading-[58px]"
+                >
+                    <span className="text-[#8A8B95]">There’s a reason</span>
+                    <br />
+                    <span className="text-brand">job seekers love Offerra.</span>
+                </h2>
+            </div>
+
+            <ul className="sr-only">
+                {QUOTES.map((q) => (
+                    <li key={q.name}>
+                        “{q.text}” — {q.name}, {q.role}
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}

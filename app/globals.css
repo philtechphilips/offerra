@@ -1,17 +1,42 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --color-brand-blue: #1C4ED8;
-  --color-brand-blue-light: #F0F4FF;
-  --color-brand-blue-hover: #1e40af;
-  --color-brand-blue-dark: #1e3a8a;
-  --color-brand-blue-black: #0f172a;
-  
-  --color-primary: var(--color-brand-blue);
-  --color-primary-hover: var(--color-brand-blue-hover);
-  --color-accent: var(--color-brand-blue);
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Offerra design tokens (Figma: Offerra) */
+  --color-brand: #2350F0;
+  --color-brand-deep: #1B3FC7;
+  --color-brand-navy: #1A2E9E;
+  --color-brand-50: #EEF1FE;
+  --color-brand-100: #E8EDFF;
+  --color-brand-200: #D9E1FD;
+  --color-brand-300: #8FA8FF;
+
+  --color-ink: #1D1D27;
+  --color-ink-2: #3B3A4F;
+  --color-ink-3: #5C5B70;
+  --color-ink-4: #8E8DA0;
+  --color-night: #1D1D27;
+  --color-black: #0B0B0D;
+
+  --color-line: #E7E7EF;
+  --color-line-strong: #D9D9E3;
+  --color-canvas: #F7F7FB;
+  --color-soft: #F3F3F8;
+
+  --color-ok: #15803D;
+  --color-ok-bg: #E7F6EC;
+  --color-ok-dot: #16A34A;
+  --color-warn: #B45309;
+  --color-warn-bg: #FDF1DF;
+  --color-warn-dot: #D97706;
+  --color-violet: #6D28D9;
+  --color-violet-bg: #F1ECFE;
+  --color-danger: #C2410C;
+  --color-danger-bg: #FDEDE5;
+
+  /* Shadows are off by default: the design uses borders. Floating layers set their own. */
   --shadow-sm: none;
   --shadow-md: none;
   --shadow-lg: none;
@@ -22,14 +47,14 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #09090b;
+  --foreground: #1D1D27;
   --card: #ffffff;
-  --card-foreground: #09090b;
-  --border: #f1f1f4;
-  --muted: #f9f9fb;
-  --muted-foreground: #71717a;
-  --primary: #1C4ED8;
-  --ring: #1C4ED8;
+  --card-foreground: #1D1D27;
+  --border: #E7E7EF;
+  --muted: #F3F3F8;
+  --muted-foreground: #5C5B70;
+  --primary: #2350F0;
+  --ring: #2350F0;
 }
 
 body {
@@ -37,96 +62,20 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  letter-spacing: -0.015em;
   overflow-x: hidden;
 }
 
-.glass {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-}
-
-.glass-dark {
-  background: rgba(9, 9, 11, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.dot-pattern {
-  background-image: radial-gradient(circle at 1px 1px, rgba(28, 78, 216, 0.05) 1px, transparent 0);
-  background-size: 40px 40px;
-}
-
-.mesh-gradient {
-  background-color: #ffffff;
-  background-image: 
-    radial-gradient(at 100% 0%, hsla(220, 100%, 95%, 1) 0, transparent 50%),
-    radial-gradient(at 0% 100%, hsla(220, 100%, 98%, 1) 0, transparent 50%),
-    radial-gradient(at 80% 50%, hsla(210, 100%, 97%, 1) 0, transparent 50%);
+/* The Offerra wordmark: Outfit Black, tight, with a blue full stop. */
+.wordmark {
+  font-family: var(--font-outfit), sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  color: #0F172A;
 }
 
 ::selection {
-  background-color: rgba(28, 78, 216, 0.1);
-  color: #1C4ED8;
-}
-
-.btn-premium {
-  @apply relative overflow-hidden rounded-2xl bg-[#1C4ED8] px-8 py-4 text-sm font-bold text-white transition-all duration-300;
-}
-
-.btn-premium:hover {
-  @apply -translate-y-0.5 scale-[1.02] bg-brand-blue/90;
-}
-
-.btn-primary {
-  @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-brand-blue px-6 py-3 text-[11px] font-black uppercase tracking-widest text-white transition-all duration-300 hover:bg-brand-blue-hover active:scale-95 whitespace-nowrap leading-none;
-}
-
-.btn-secondary {
-  @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-2xl bg-transparent border border-brand-blue/20 px-6 py-3 text-[11px] font-black uppercase tracking-widest text-brand-blue transition-all duration-300 hover:bg-brand-blue/5 hover:border-brand-blue/40 active:scale-95 whitespace-nowrap leading-none;
-}
-
-.text-gradient {
-  @apply bg-clip-text text-transparent bg-gradient-to-br from-brand-blue-black via-brand-blue-dark to-brand-blue;
-}
-
-.shimmer {
-  position: relative;
-  overflow: hidden;
-}
-
-.shimmer::after {
-  content: "";
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    45deg,
-    transparent,
-    rgba(255, 255, 255, 0.1),
-    transparent
-  );
-  transform: rotate(45deg);
-  animation: shimmer 3s infinite;
-}
-
-@keyframes shimmer {
-  0% { transform: translateX(-100%) rotate(45deg); }
-  100% { transform: translateX(100%) rotate(45deg); }
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
-
-.animate-float {
-  animation: float 5s ease-in-out infinite;
+  background-color: rgba(35, 80, 240, 0.14);
+  color: #1B3FC7;
 }
 
 .rich-text {
@@ -201,3 +150,41 @@ body {
 }
 .rich-text th { background: #fafafa; font-weight: 700; }
 
+
+/* Landing feature cards stack like folders while scrolling, on screens tall enough to show a whole card. */
+@media (min-width: 1024px) and (min-height: 820px) {
+  .stack-card {
+    position: sticky;
+    top: var(--stack-top);
+  }
+}
+
+/* Anchor links (landing nav) glide to their section, as in the Figma prototype. */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* Cross-fades: dashboard page changes (Figma: dissolve, 0.2s ease-out) and swapped labels. */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[fade-in"] { animation: none; }
+}
+
+/* Slow vertical drift for the testimonial wall. Each list is doubled, so moving by half loops seamlessly. */
+@keyframes marquee-up {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+@keyframes marquee-down {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0); }
+}
+.marquee-up { animation: marquee-up 28s linear infinite; }
+.marquee-down { animation: marquee-down 28s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .marquee-up, .marquee-down { animation: none; }
+}
