@@ -190,7 +190,7 @@ function Jobs() {
                     {!hasLoaded ? (
                         <div className="grid animate-pulse gap-4 lg:grid-cols-4">
                             {[0, 1, 2, 3].map((i) => (
-                                <div key={i} className="h-[460px] rounded-[22px] bg-soft" />
+                                <div key={i} className="h-[max(460px,calc(100dvh-418px))] rounded-[22px] bg-soft" />
                             ))}
                         </div>
                     ) : view === "board" ? (

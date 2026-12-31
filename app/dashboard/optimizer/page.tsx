@@ -3,16 +3,17 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Trash2, Upload } from "lucide-react";
+import { ArrowRight, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
 import { errorCode, errorMessage } from "@/app/lib/errors";
 import { useCvs } from "@/app/lib/useCvs";
-import { shortAgo } from "@/app/lib/jobs";
 import { jobLabel, type Tailoring, type TailoringSummary } from "@/app/lib/cv";
 import type { JobApplication } from "@/app/store/jobStore";
-import { Button, CompanyMark, PageHead, Segmented } from "@/components/dashboard/ui";
-import { CvPicker, DescriptionBox, JobPicker, MIN_DESCRIPTION, Working, hasDescription, useJobChoices } from "@/components/dashboard/pickers";
+import { CompanyMark } from "@/components/dashboard/ui";
+import { MIN_DESCRIPTION, Working, hasDescription, useJobChoices } from "@/components/dashboard/pickers";
+import { CvField, JobPane, Studio, missingStep, studioHeading } from "@/components/dashboard/Studio";
+import { StartButton } from "@/components/dashboard/Writer";
 
 const TAILOR_STEPS = ["Reading the job post", "Looking for proof in your CV", "Rewriting the lines that matter", "Checking every claim against your CV"];
 
@@ -83,109 +84,34 @@ export default function TailorPage() {
     };
 
     if (working) {
-        return (
-            <div className="mx-auto max-w-[720px] pt-6">
-                <Working title={job && mode === "saved" ? `Tailoring your CV for ${job.company}` : "Tailoring your CV"} steps={TAILOR_STEPS} seconds={35} />
-            </div>
-        );
+        return <Working title={job && mode === "saved" ? `Tailoring your CV for ${job.company}` : "Tailoring your CV"} steps={TAILOR_STEPS} seconds={35} />;
     }
 
     return (
-        <div className="space-y-12">
-            <PageHead title="Tailor your CV" subtitle="Pick a job. Offerra rewrites the lines that matter for it, using only what’s already in your CV. You approve every change." />
-
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14">
-                <div className="space-y-9">
-                    <section className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <h2 className="font-display text-[21px] font-medium leading-7 tracking-[-0.02em] text-ink">Which job is it for?</h2>
-                            <Segmented
-                                value={mode}
-                                onChange={(m) => {
-                                    setMode(m);
-                                    setText("");
-                                }}
-                                options={[
-                                    { value: "saved", label: "Saved job" },
-                                    { value: "paste", label: "Paste a post" },
-                                ]}
-                            />
-                        </div>
-                        {mode === "saved" && (
-                            <JobPicker
-                                jobs={job && !jobs.some((j) => j.id === job.id) ? [job, ...jobs] : jobs}
-                                loading={loadingJobs}
-                                value={job?.id ?? null}
-                                onChange={(j) => {
-                                    setJob(j);
-                                    setText("");
-                                }}
-                            />
-                        )}
-                        {mode === "saved" && job && needsText && (
-                            <p className="rounded-2xl bg-warn-bg px-4 py-3 text-[15px] leading-[22px] text-warn">
-                                This job was saved without its description. Paste it once and it stays with the job.
-                            </p>
-                        )}
-                        {needsText && <DescriptionBox value={text} onChange={setText} autoFocus={mode === "paste" && jobs.length > 0} />}
-                    </section>
-
-                    <section className="space-y-4">
-                        <h2 className="font-display text-[21px] font-medium leading-7 tracking-[-0.02em] text-ink">Start from which CV?</h2>
-                        {loadingCvs ? (
-                            <div className="h-[68px] animate-pulse rounded-2xl bg-soft" />
-                        ) : choices.length ? (
-                            <CvPicker cvs={choices} value={cvId ?? main?.id ?? null} onChange={setCvId} />
-                        ) : (
-                            <div className="flex flex-col items-start gap-4 rounded-2xl bg-soft p-6">
-                                <p className="text-base text-ink-2">You need one CV in Offerra to start from. PDF or Word is fine.</p>
-                                <Button variant="primary" icon={Upload} href="/dashboard/profile">
-                                    Upload your CV
-                                </Button>
-                            </div>
-                        )}
-                    </section>
-
-                    <Button variant="primary" size="lg" onClick={run} disabled={!ready} iconRight={ArrowRight} className="w-full sm:w-auto sm:min-w-[240px]">
-                        Tailor my CV
-                    </Button>
-                </div>
-
-                <aside className="space-y-6 border-t border-line pt-8 lg:border-l lg:border-t-0 lg:pl-12 lg:pt-0">
-                    <h2 className="font-display text-[19px] font-medium tracking-[-0.015em] text-ink">How it stays honest</h2>
-                    {[
-                        ["Nothing is invented", "Every new line has to come from something already in your CV."],
-                        ["You see before and after", "Each change sits next to the line it replaces, with the reason."],
-                        ["Gaps are named, not hidden", "If the job wants something you haven’t shown, you’ll be told how to handle it."],
-                        ["Your main CV never changes", "The result is saved as its own copy for that job."],
-                    ].map(([title, body]) => (
-                        <div key={title}>
-                            <p className="text-base font-medium text-ink">{title}</p>
-                            <p className="mt-0.5 text-[15px] leading-[23px] text-ink-3">{body}</p>
-                        </div>
-                    ))}
-                </aside>
-            </div>
+        <Studio
+            title="Tailor your CV"
+            subtitle="Pick a job. Offerra rewrites the lines that matter for it, using only what’s already in your CV. You approve every change."
+            job={<JobPane jobs={jobs} loadingJobs={loadingJobs} mode={mode} setMode={setMode} job={job} setJob={setJob} text={text} setText={setText} />}
+        >
+            <CvField title="Start from which CV?" loading={loadingCvs} cvs={choices} value={cvId ?? main?.id ?? null} onChange={setCvId} />
+            <StartButton label="Tailor my CV" ready={Boolean(ready)} missing={ready || loadingCvs ? "" : missingStep({ mode, job, hasCv: choices.length > 0, needsText })} onClick={run} />
 
             {history.length > 0 && (
                 <section>
-                    <h2 className="font-display text-[21px] font-medium leading-7 tracking-[-0.02em] text-ink">Tailored so far</h2>
+                    <h2 className={studioHeading}>Tailored so far</h2>
                     <ul className="mt-4 divide-y divide-line border-y border-line">
                         {history.map((t) => (
-                            <li key={t.id} className="group flex items-center gap-3">
-                                <Link href={`/dashboard/optimizer/${t.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-xl py-4 outline-none focus-visible:ring-4 focus-visible:ring-brand/15">
+                            <li key={t.id} className="group flex items-center gap-1.5">
+                                <Link href={`/dashboard/optimizer/${t.id}`} className="flex min-w-0 flex-1 items-center gap-3.5 rounded-xl py-3.5 outline-none focus-visible:ring-4 focus-visible:ring-brand/15">
                                     <CompanyMark name={t.company ?? t.job_title ?? "Job"} size={40} />
                                     <span className="min-w-0 flex-1">
-                                        <span className="block truncate text-base font-medium text-ink group-hover:text-brand">{jobLabel(t) || "Pasted job post"}</span>
-                                        <span className="block text-sm text-ink-3">
-                                            {shortAgo(t.created_at) === "Today" ? "Today" : `${shortAgo(t.created_at)} ago`}
-                                            {t.saved_profile_id ? ", saved to your CVs" : ", not saved yet"}
-                                        </span>
+                                        <span className="block truncate text-base font-medium leading-6 text-ink group-hover:text-brand">{t.job_title || "Pasted job post"}</span>
+                                        <span className="block truncate text-[15px] leading-[22px] text-ink-3">{[t.company, t.saved_profile_id ? "saved" : "not saved yet"].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase())}</span>
                                     </span>
-                                    <span className="flex items-baseline gap-2 tabular-nums">
-                                        <span className="text-[15px] text-ink-4">{t.score_before}%</span>
-                                        <ArrowRight className="h-4 w-4 self-center text-ink-4" />
-                                        <span className="font-display text-[21px] font-medium text-ink">{t.score_after}%</span>
+                                    <span className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+                                        <span className="text-[15px] text-ink-4 @max-sm:hidden">{t.score_before}%</span>
+                                        <ArrowRight aria-label="to" className="h-4 w-4 self-center text-ink-4 @max-sm:hidden" />
+                                        <span className="font-display text-[19px] font-medium text-ink">{t.score_after}%</span>
                                     </span>
                                 </Link>
                                 <button onClick={() => remove(t.id)} aria-label={`Remove ${jobLabel(t) || "this one"}`} className="rounded-xl p-2.5 text-ink-4 outline-none hover:bg-danger-bg hover:text-danger focus-visible:ring-4 focus-visible:ring-brand/15">
@@ -196,6 +122,23 @@ export default function TailorPage() {
                     </ul>
                 </section>
             )}
-        </div>
+
+            <section>
+                <h2 className={studioHeading}>How it stays honest</h2>
+                <dl className="mt-4 space-y-4">
+                    {[
+                        ["Nothing is invented", "Every new line has to come from something already in your CV."],
+                        ["You see before and after", "Each change sits next to the line it replaces, with the reason."],
+                        ["Gaps are named, not hidden", "If the job wants something you haven’t shown, you’ll be told how to handle it."],
+                        ["Your main CV never changes", "The result is saved as its own copy for that job."],
+                    ].map(([title, body]) => (
+                        <div key={title}>
+                            <dt className="text-base font-medium leading-6 text-ink">{title}</dt>
+                            <dd className="text-[15px] leading-[23px] text-ink-3">{body}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </section>
+        </Studio>
     );
 }

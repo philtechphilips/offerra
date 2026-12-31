@@ -79,7 +79,7 @@ function Room({ draft }: { draft: Draft }) {
                     {draft.job_application_id ? "Back to the job" : "Practice"}
                 </Link>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                    <h1 className="max-w-[720px] font-display text-[30px] font-medium leading-[36px] tracking-[-0.03em] text-ink sm:text-[34px] sm:leading-[40px]">{draft.title}</h1>
+                    <h1 className="max-w-[1080px] font-display text-[30px] font-medium leading-[36px] tracking-[-0.03em] text-ink sm:text-[34px] sm:leading-[40px]">{draft.title}</h1>
                     <div className="w-full shrink-0 sm:w-[260px]">
                         <p className="flex justify-between text-[15px] text-ink-3">
                             <span>
@@ -160,7 +160,7 @@ function Room({ draft }: { draft: Draft }) {
                 </div>
             </div>
 
-            <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-14">
+            <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(320px,26%)] xl:gap-14">
                 <section>
                     <h2 className="font-display text-[21px] font-medium tracking-[-0.02em] text-ink">All the questions</h2>
                     <ol className="mt-4 divide-y divide-line border-y border-line">

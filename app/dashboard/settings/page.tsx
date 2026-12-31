@@ -65,7 +65,7 @@ export default function SettingsPage() {
                         setSaving(false);
                     }}
                 >
-                    <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="grid gap-5 sm:grid-cols-2 min-[106rem]:grid-cols-3">
                         <FormField label="Full name">
                             <input required value={name} onChange={(e) => {
                                 typing.current = true;
@@ -78,10 +78,10 @@ export default function SettingsPage() {
                                 setHeadline(e.target.value);
                             }} placeholder="Senior software engineer" className={inputClass} />
                         </FormField>
+                        <FormField label="Email" hint="This is how you log in. Write to support if you need it changed." className="sm:col-span-2 min-[106rem]:col-span-1">
+                            <input type="email" value={user?.email ?? ""} disabled className={inputClass} />
+                        </FormField>
                     </div>
-                    <FormField label="Email" hint="This is how you log in. Write to support if you need it changed.">
-                        <input type="email" value={user?.email ?? ""} disabled className={inputClass} />
-                    </FormField>
                     <Button type="submit" variant="primary" loading={saving} disabled={!changed || !name.trim()}>
                         Save
                     </Button>
@@ -89,7 +89,7 @@ export default function SettingsPage() {
             </Section>
 
             <Section title="How Offerra writes" body="Used for your letters, proposals and tailored lines unless you pick something else at the time.">
-                <div role="radiogroup" aria-label="How Offerra writes" className="grid gap-3 sm:grid-cols-2">
+                <div role="radiogroup" aria-label="How Offerra writes" className="grid gap-3 sm:grid-cols-2 min-[106rem]:grid-cols-4">
                     {TONES.map((t) => {
                         const on = t.value === tone;
                         return (
@@ -133,7 +133,7 @@ export default function SettingsPage() {
 
             <Section title="Gmail" body="Not switched on yet.">
                 <div className="flex items-start justify-between gap-6">
-                    <p className="max-w-[460px] text-base leading-[25px] text-ink-2">Soon Offerra will be able to spot replies and interview invites in your inbox and move the job for you. We’re still making sure it gets them right.</p>
+                    <p className="max-w-[640px] text-base leading-[25px] text-ink-2">Soon Offerra will be able to spot replies and interview invites in your inbox and move the job for you. We’re still making sure it gets them right.</p>
                     <Chip tone="amber" size="md">
                         Coming soon
                     </Chip>
@@ -145,12 +145,12 @@ export default function SettingsPage() {
 
 function Section({ title, body, children }: { title: string; body: string; children: React.ReactNode }) {
     return (
-        <section className="grid gap-6 border-t border-line pt-9 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-14">
+        <section className="grid gap-6 border-t border-line pt-9 lg:grid-cols-[minmax(260px,22%)_minmax(0,1fr)] lg:gap-14">
             <div>
                 <h2 className="font-display text-[21px] font-medium leading-7 tracking-[-0.02em] text-ink">{title}</h2>
                 <p className="mt-1 text-[15px] leading-[23px] text-ink-3">{body}</p>
             </div>
-            <div className="min-w-0 max-w-[740px]">{children}</div>
+            <div className="min-w-0">{children}</div>
         </section>
     );
 }

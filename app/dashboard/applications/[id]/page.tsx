@@ -154,11 +154,11 @@ export default function JobPage({ params }: { params: Promise<{ id: string }> })
 
             <GetReady job={job} made={made} onDescription={(description) => patch({ description }, "Saved with the job.")} />
 
-            <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16">
+            <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(340px,26%)] xl:gap-16">
                 <section className="min-w-0">
                     <h2 className="font-display text-[21px] font-medium tracking-[-0.02em] text-ink">The post</h2>
                     {job.description ? (
-                        <RichText content={job.description} className="mt-4 max-w-[720px] text-base leading-[27px] text-ink-2" />
+                        <RichText content={job.description} className="mt-4 max-w-[860px] text-base leading-[27px] text-ink-2" />
                     ) : (
                         <p className="mt-3 text-base text-ink-3">No description saved yet. Paste it above and it stays here, even if the post is taken down.</p>
                     )}

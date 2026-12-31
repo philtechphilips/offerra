@@ -212,7 +212,7 @@ export default function HomePage() {
                 <div className="h-72 animate-pulse rounded-[22px] bg-soft" />
             ) : (
                 jobs.length > 0 && (
-                    <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-14">
+                    <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(340px,26%)] xl:gap-14">
                         <section className="min-w-0">
                             <div className="flex items-baseline justify-between">
                                 <h2 className={heading}>Latest jobs</h2>

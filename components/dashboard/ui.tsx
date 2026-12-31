@@ -204,7 +204,7 @@ export function PageHead({
                 <h1 className="font-display text-[30px] font-medium leading-[36px] tracking-[-0.03em] text-ink sm:text-[36px] sm:leading-[42px]">
                     {title}
                 </h1>
-                {subtitle && <div className="max-w-[640px] text-base leading-6 text-ink-3">{subtitle}</div>}
+                {subtitle && <div className="max-w-[860px] text-pretty text-base leading-6 text-ink-3">{subtitle}</div>}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
         </div>
@@ -341,9 +341,9 @@ export function StatStrip({ items }: { items: { label: string; value: ReactNode;
 }
 
 /** A label above any form control. */
-export function FormField({ label, hint, required, children }: { label: ReactNode; hint?: ReactNode; required?: boolean; children: ReactNode }) {
+export function FormField({ label, hint, required, className, children }: { label: ReactNode; hint?: ReactNode; required?: boolean; className?: string; children: ReactNode }) {
     return (
-        <label className="block space-y-1.5">
+        <label className={cn("block space-y-1.5", className)}>
             <span className="block text-sm font-medium text-ink">
                 {label}
                 {required && <span className="text-danger"> *</span>}

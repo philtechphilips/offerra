@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Copy, Download, FileText, RefreshCw, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Copy, Download, FileText, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
 import { downloadLetterPdf } from "@/app/lib/cvExport";
@@ -12,8 +12,9 @@ import { shortAgo } from "@/app/lib/jobs";
 import { useCvs } from "@/app/lib/useCvs";
 import { cn } from "@/app/lib/utils";
 import type { JobApplication } from "@/app/store/jobStore";
-import { Button, EmptyState, PageHead, Segmented } from "@/components/dashboard/ui";
-import { CvPicker, DescriptionBox, JobPicker, MIN_DESCRIPTION, Working, hasDescription, useJobChoices } from "@/components/dashboard/pickers";
+import { Button, EmptyState } from "@/components/dashboard/ui";
+import { MIN_DESCRIPTION, Working, hasDescription, useJobChoices } from "@/components/dashboard/pickers";
+import { CvField, JobPane, Studio, missingStep, studioHeading } from "@/components/dashboard/Studio";
 
 /* Cover letters and proposals are the same tool with different words, so they share these two screens. */
 
@@ -132,63 +133,13 @@ export function useWriterSetup() {
     const ready = options.length > 0 && (mode === "paste" || job !== null) && (!needsText || text.trim().length >= MIN_DESCRIPTION);
 
     return {
-        jobs, loadingJobs, loadingCvs, options, chosen, mode, setMode, job, setJob, setCvId, text, setText, needsText, ready,
+        /** Everything the job side of the screen needs. */
+        pane: { jobs, loadingJobs, mode, setMode, job, setJob, text, setText },
+        cv: { loading: loadingCvs, cvs: options, value: chosen, onChange: setCvId },
+        mode, job, ready,
+        missing: ready || loadingCvs ? "" : missingStep({ mode, job, hasCv: options.length > 0, needsText }),
         payload: { job_id: mode === "saved" ? job?.id : undefined, cv_id: chosen ?? undefined, job_description: needsText ? text : undefined },
     };
-}
-
-export function SetupFields({ setup }: { setup: ReturnType<typeof useWriterSetup> }) {
-    const { jobs, loadingJobs, loadingCvs, options, chosen, mode, setMode, job, setJob, setCvId, text, setText, needsText } = setup;
-    const heading = "font-display text-[21px] font-medium leading-7 tracking-[-0.02em] text-ink";
-    return (
-        <>
-            <section className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className={heading}>Which job is it for?</h2>
-                    <Segmented
-                        value={mode}
-                        onChange={(m) => {
-                            setMode(m);
-                            setText("");
-                        }}
-                        options={[
-                            { value: "saved", label: "Saved job" },
-                            { value: "paste", label: "Paste a post" },
-                        ]}
-                    />
-                </div>
-                {mode === "saved" && (
-                    <JobPicker
-                        jobs={job && !jobs.some((j) => j.id === job.id) ? [job, ...jobs] : jobs}
-                        loading={loadingJobs}
-                        value={job?.id ?? null}
-                        onChange={(j) => {
-                            setJob(j);
-                            setText("");
-                        }}
-                    />
-                )}
-                {mode === "saved" && job && needsText && <p className="rounded-2xl bg-warn-bg px-4 py-3 text-[15px] leading-[22px] text-warn">This job was saved without its description. Paste it here so there’s something to work from.</p>}
-                {needsText && <DescriptionBox value={text} onChange={setText} rows={8} />}
-            </section>
-
-            <section className="space-y-4">
-                <h2 className={heading}>Work from which CV?</h2>
-                {loadingCvs ? (
-                    <div className="h-[68px] animate-pulse rounded-2xl bg-soft" />
-                ) : options.length ? (
-                    <CvPicker cvs={options} value={chosen} onChange={setCvId} />
-                ) : (
-                    <div className="flex flex-col items-start gap-4 rounded-2xl bg-soft p-6">
-                        <p className="text-base text-ink-2">You need one CV in Offerra to work from. PDF or Word is fine.</p>
-                        <Button variant="primary" icon={Upload} href="/dashboard/profile">
-                            Upload your CV
-                        </Button>
-                    </div>
-                )}
-            </section>
-        </>
-    );
 }
 
 /** Things already made with a tool, newest first. */
@@ -263,42 +214,33 @@ export function WriterStart({ writer }: { writer: WriterKind }) {
     };
 
     if (busy) {
-        return (
-            <div className="mx-auto max-w-[720px] pt-6">
-                <Working {...writer.working} />
-            </div>
-        );
+        return <Working {...writer.working} />;
     }
 
     return (
-        <div className="space-y-12">
-            <PageHead title={writer.title} subtitle={writer.subtitle} />
-            <div className="max-w-[760px] space-y-9">
-                <SetupFields setup={setup} />
-                <section className="space-y-4">
-                    <h2 className="font-display text-[21px] font-medium leading-7 tracking-[-0.02em] text-ink">{writer.choiceLabel}</h2>
-                    <div role="radiogroup" className="grid gap-3 sm:grid-cols-3">
-                        {writer.choices.map((c) => (
-                            <button
-                                key={c.value}
-                                role="radio"
-                                aria-checked={choice === c.value}
-                                onClick={() => setChoice(c.value)}
-                                className={cn("flex flex-col rounded-2xl border p-4 text-left outline-none transition-colors focus-visible:ring-4 focus-visible:ring-brand/15", choice === c.value ? "border-brand bg-brand-50" : "border-line-strong hover:border-brand-300")}
-                            >
-                                <span className="flex items-center justify-between text-base font-medium text-ink">
-                                    {c.label}
-                                    {choice === c.value && <Check className="h-[18px] w-[18px] text-brand" />}
-                                </span>
-                                <span className="mt-1 block text-[15px] leading-[22px] text-ink-3">{c.hint}</span>
-                            </button>
-                        ))}
-                    </div>
-                </section>
-                <Button variant="primary" size="lg" disabled={!setup.ready} onClick={run} iconRight={ArrowRight} className="w-full sm:w-auto sm:min-w-[240px]">
-                    {writer.button}
-                </Button>
-            </div>
+        <Studio title={writer.title} subtitle={writer.subtitle} job={<JobPane {...setup.pane} />}>
+            <CvField title="Work from which CV?" {...setup.cv} />
+            <section className="space-y-4">
+                <h2 className={studioHeading}>{writer.choiceLabel}</h2>
+                <div role="radiogroup" className="grid gap-2.5">
+                    {writer.choices.map((c) => (
+                        <button
+                            key={c.value}
+                            role="radio"
+                            aria-checked={choice === c.value}
+                            onClick={() => setChoice(c.value)}
+                            className={cn("flex items-center gap-4 rounded-2xl border px-4 py-3.5 text-left outline-none transition-colors focus-visible:ring-4 focus-visible:ring-brand/15", choice === c.value ? "border-brand bg-brand-50" : "border-line-strong hover:border-brand-300")}
+                        >
+                            <span className="min-w-0 flex-1">
+                                <span className="block text-base font-medium leading-6 text-ink">{c.label}</span>
+                                <span className="block text-[15px] leading-[22px] text-ink-3">{c.hint}</span>
+                            </span>
+                            <Check aria-hidden className={cn("h-5 w-5 shrink-0 text-brand", choice !== c.value && "opacity-0")} />
+                        </button>
+                    ))}
+                </div>
+            </section>
+            <StartButton label={writer.button} ready={setup.ready} missing={setup.missing} onClick={run} />
 
             <DraftList title={writer.listTitle} base={writer.base} drafts={drafts} onRemove={remove} note={(d) => writer.choices.find((c) => c.value === d.content[writer.choiceKey])?.label ?? ""} />
 
@@ -324,6 +266,18 @@ export function WriterStart({ writer }: { writer: WriterKind }) {
                     </ul>
                 </section>
             )}
+        </Studio>
+    );
+}
+
+/** The one button that starts the work, with what's missing written under it. */
+export function StartButton({ label, ready, missing, onClick }: { label: string; ready: boolean; missing: string; onClick: () => void }) {
+    return (
+        <div>
+            <Button variant="primary" size="lg" disabled={!ready} onClick={onClick} iconRight={ArrowRight} className="w-full">
+                {label}
+            </Button>
+            <p className="-mb-4 mt-2.5 min-h-[22px] text-center text-[15px] leading-[22px] text-ink-3">{missing}</p>
         </div>
     );
 }
@@ -378,7 +332,7 @@ export function DraftEditor({ writer, id }: { writer: WriterKind; id: string }) 
     if (missing) {
         return <EmptyState icon={FileText} title="That one isn’t here" body="It may have been deleted." action={<Button variant="primary" href={writer.base}>Write another</Button>} className="py-24" />;
     }
-    if (!draft) return <div className="mx-auto h-[640px] max-w-[760px] animate-pulse rounded-[26px] bg-soft" />;
+    if (!draft) return <div className="h-[calc(100dvh-172px)] min-h-[640px] animate-pulse rounded-[26px] bg-soft" />;
 
     const current = String(draft.content[writer.choiceKey] ?? writer.choices[0].value);
     const note = String(draft.content[writer.noteField] ?? "");
@@ -396,11 +350,7 @@ export function DraftEditor({ writer, id }: { writer: WriterKind; id: string }) 
     };
 
     if (busy) {
-        return (
-            <div className="mx-auto max-w-[720px] pt-6">
-                <Working {...writer.working} title="Writing another version" />
-            </div>
-        );
+        return <Working {...writer.working} title="Writing another version" />;
     }
 
     return (
@@ -416,7 +366,7 @@ export function DraftEditor({ writer, id }: { writer: WriterKind; id: string }) 
                         {words} words. {state === "saving" ? "Saving…" : state === "failed" ? "Not saved. Check your connection." : "Saved."}
                     </p>
                 </div>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-3 lg:shrink-0">
                     <Button
                         icon={copied ? Check : Copy}
                         onClick={() => {
@@ -434,7 +384,7 @@ export function DraftEditor({ writer, id }: { writer: WriterKind; id: string }) 
                 </div>
             </div>
 
-            <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-14">
+            <div className="grid items-start gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(320px,24%)] xl:gap-14">
                 <div className="rounded-[22px] border border-line-strong px-6 py-8 transition-colors focus-within:border-brand-300 sm:px-14 sm:py-14">
                     <textarea
                         ref={box}
@@ -442,11 +392,11 @@ export function DraftEditor({ writer, id }: { writer: WriterKind; id: string }) 
                         onChange={(e) => setText(e.target.value)}
                         spellCheck
                         aria-label="The text"
-                        className="block min-h-[420px] w-full resize-none overflow-hidden bg-transparent text-[17px] leading-[29px] text-ink outline-none"
+                        className="mx-auto block min-h-[420px] w-full max-w-[820px] resize-none overflow-hidden bg-transparent text-[17px] leading-[29px] text-ink outline-none xl:min-h-[max(420px,calc(100dvh-434px))]"
                         style={{ fontFamily: "var(--font-cv-serif)" }}
                     />
                 </div>
-                <aside className="space-y-8 lg:sticky lg:top-8">
+                <aside className="space-y-8 xl:sticky xl:top-8">
                     {note && (
                         <div>
                             <h2 className="font-display text-[18px] font-medium tracking-[-0.015em] text-ink">Why it’s written this way</h2>

@@ -70,8 +70,7 @@ export default function DashboardLayout({
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
                 <Header onMenuClick={() => setSidebarOpen(true)} />
                 <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-16 sm:px-6 lg:px-10">
-                    <div className="mx-auto w-full max-w-[1240px]">
-                        <div className="pt-8">
+                    <div className="w-full pt-8">
                             {needsVerification && (
                                 <div
                                     role="status"
@@ -88,7 +87,6 @@ export default function DashboardLayout({
                                 </div>
                             )}
                             {children}
-                        </div>
                     </div>
                 </main>
             </div>

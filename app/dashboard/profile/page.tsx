@@ -362,14 +362,14 @@ function PublicPage({ hasCv }: { hasCv: boolean }) {
             )}
 
             <form
-                className="mt-7 max-w-[820px] space-y-5"
+                className="mt-7 space-y-5"
                 onSubmit={(e) => {
                     e.preventDefault();
                     save({ public_profile_enabled: true });
                 }}
             >
-                <div className="grid gap-5 sm:grid-cols-2">
-                    <FormField label="Your link" hint={nameHint}>
+                <div className="grid gap-5 sm:grid-cols-2 min-[106rem]:grid-cols-4">
+                    <FormField label="Your link" hint={nameHint} className="min-[106rem]:col-span-2">
                         <span className={cn(inputClass, "flex items-center focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/10", free === false && "border-danger")}>
                             <span className="shrink-0 text-ink-4">offerra.click/u/</span>
                             <input required minLength={3} maxLength={30} value={page.username} onChange={(e) => set("username", e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} autoComplete="off" spellCheck={false} placeholder="yourname" className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-4" />

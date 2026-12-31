@@ -76,7 +76,7 @@ export default function InterviewsPage() {
         <div className="space-y-12">
             <PageHead title="Interviews" subtitle={`${rounds.length} ${rounds.length === 1 ? "company wants" : "companies want"} to talk to you.`} />
 
-            <section className="grid overflow-hidden rounded-[26px] bg-night text-white lg:grid-cols-[minmax(0,1fr)_360px]">
+            <section className="grid overflow-hidden rounded-[26px] bg-night text-white lg:grid-cols-[minmax(0,1fr)_minmax(360px,30%)]">
                 <div className="p-7 sm:p-11">
                     <div className="flex items-center gap-4">
                         <CompanyMark name={next.job.company} size={52} />

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/app/lib/utils";
@@ -90,93 +90,100 @@ export default function KanbanBoard({ columns, jobs, onEdit, onDelete, onAdd }: 
     };
 
     return (
-        <div className="-mx-4 snap-x scroll-px-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:overflow-visible lg:px-0">
-            <div className="grid min-w-max items-stretch gap-4 lg:min-w-0" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(${columns.length > 1 ? 262 : 300}px, 1fr))` }}>
-                {columns.map((status) => {
-                    const list = jobs.filter((j) => j.status === status);
-                    const offer = status === "offer";
-                    const target = over === status && dragging !== null;
-                    return (
-                        <section
-                            key={status}
-                            aria-label={stageLabel[status]}
-                            onDragOver={(e) => {
-                                e.preventDefault();
-                                setOver(status);
-                            }}
-                            onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(null)}
-                            onDrop={(e) => {
-                                e.preventDefault();
-                                const job = jobs.find((j) => j.id === dragging);
-                                setOver(null);
-                                setDragging(null);
-                                if (job) move(job, status);
-                            }}
-                            className={cn(
-                                "flex min-h-[460px] snap-start flex-col gap-2.5 rounded-[22px] p-3 transition-colors duration-200",
-                                columns.length > 1 && RISE[status],
-                                offer ? (target ? "bg-brand-deep" : "bg-brand") : target ? "bg-brand-100" : "bg-soft"
-                            )}
-                        >
-                            <div className="flex items-center justify-between pl-2">
-                                <h2 className={cn("flex items-baseline gap-2 font-display text-[17px] font-medium", offer ? "text-white" : "text-ink")}>
-                                    {stageLabel[status]}
-                                    <span className={cn("text-[15px] tabular-nums", offer ? "text-white/75" : "text-ink-4")}>{list.length}</span>
-                                </h2>
-                                <button
-                                    onClick={() => onAdd(status)}
-                                    aria-label={`Add a job to ${stageLabel[status]}`}
-                                    className={cn("flex h-9 w-9 items-center justify-center rounded-[10px] outline-none transition-colors focus-visible:ring-4 focus-visible:ring-brand/20", offer ? "text-white hover:bg-white/15" : "text-ink-3 hover:bg-white hover:text-ink")}
-                                >
-                                    <Plus className="h-[18px] w-[18px]" />
-                                </button>
-                            </div>
-
-                            {list.map((job) => {
-                                const step = nextStep(job);
-                                const place = job.is_remote ? "Remote" : jobPlace(job);
-                                return (
-                                    <article
-                                        key={job.id}
-                                        draggable
-                                        onDragStart={(e) => {
-                                            e.dataTransfer.effectAllowed = "move";
-                                            e.dataTransfer.setData("text/plain", job.id);
-                                            setDragging(job.id);
-                                        }}
-                                        onDragEnd={() => {
-                                            setDragging(null);
-                                            setOver(null);
-                                        }}
-                                        className={cn("group relative cursor-grab rounded-2xl bg-white transition-[opacity,outline-color] outline-1 outline-transparent hover:outline-brand-300 active:cursor-grabbing", dragging === job.id && "opacity-40")}
+        // The lanes share the width once each gets enough of it; until then the board scrolls sideways, edge to edge.
+        <div className="@container">
+            <div className="-mx-4 snap-x scroll-px-4 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:-mx-10 lg:scroll-px-10 lg:px-10 @4xl:mx-0 @4xl:overflow-visible @4xl:px-0">
+                {/* 418px: everything above the board, the link below it and the page's own margin. */}
+                <div
+                    className="grid min-w-max grid-cols-[repeat(var(--lanes),minmax(262px,1fr))] items-stretch gap-4 lg:min-h-[calc(100dvh-418px)] @4xl:min-w-0 @4xl:grid-cols-[repeat(var(--lanes),minmax(0,1fr))]"
+                    style={{ "--lanes": columns.length } as CSSProperties}
+                >
+                    {columns.map((status) => {
+                        const list = jobs.filter((j) => j.status === status);
+                        const offer = status === "offer";
+                        const target = over === status && dragging !== null;
+                        return (
+                            <section
+                                key={status}
+                                aria-label={stageLabel[status]}
+                                onDragOver={(e) => {
+                                    e.preventDefault();
+                                    setOver(status);
+                                }}
+                                onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(null)}
+                                onDrop={(e) => {
+                                    e.preventDefault();
+                                    const job = jobs.find((j) => j.id === dragging);
+                                    setOver(null);
+                                    setDragging(null);
+                                    if (job) move(job, status);
+                                }}
+                                className={cn(
+                                    "flex min-h-[460px] snap-start flex-col gap-2.5 rounded-[22px] p-3 transition-colors duration-200",
+                                    columns.length > 1 && RISE[status],
+                                    offer ? (target ? "bg-brand-deep" : "bg-brand") : target ? "bg-brand-100" : "bg-soft"
+                                )}
+                            >
+                                <div className="flex items-center justify-between pl-2">
+                                    <h2 className={cn("flex items-baseline gap-2 font-display text-[17px] font-medium", offer ? "text-white" : "text-ink")}>
+                                        {stageLabel[status]}
+                                        <span className={cn("text-[15px] tabular-nums", offer ? "text-white/75" : "text-ink-4")}>{list.length}</span>
+                                    </h2>
+                                    <button
+                                        onClick={() => onAdd(status)}
+                                        aria-label={`Add a job to ${stageLabel[status]}`}
+                                        className={cn("flex h-9 w-9 items-center justify-center rounded-[10px] outline-none transition-colors focus-visible:ring-4 focus-visible:ring-brand/20", offer ? "text-white hover:bg-white/15" : "text-ink-3 hover:bg-white hover:text-ink")}
                                     >
-                                        <Link href={`/dashboard/applications/${job.id}`} draggable={false} className="block rounded-2xl p-4 outline-none focus-visible:ring-4 focus-visible:ring-brand/25">
-                                            <span className="flex items-center gap-3 pr-7">
-                                                <CompanyMark name={job.company} size={36} />
-                                                <span className="min-w-0">
-                                                    <span className="block truncate text-[15px] font-medium leading-5 text-ink">{job.company}</span>
-                                                    <span className="block truncate text-sm leading-5 text-ink-3">{place || job.type}</span>
-                                                </span>
-                                            </span>
-                                            <span className="mt-3 block text-base font-medium leading-[22px] text-ink">{job.title}</span>
-                                            <span className="mt-2.5 flex items-center justify-between gap-3 text-sm">
-                                                <span className={cn("min-w-0 truncate", step.tone === "overdue" ? "font-medium text-danger" : step.tone === "due" ? "font-medium text-warn" : "text-ink-3")}>{step.label}</span>
-                                                {job.cv_match_score != null && <span className="shrink-0 font-medium tabular-nums text-brand">{job.cv_match_score}%</span>}
-                                            </span>
-                                        </Link>
-                                        <MoveMenu job={job} onMove={(s) => move(job, s)} onEdit={() => onEdit(job)} onDelete={() => onDelete(job)} />
-                                    </article>
-                                );
-                            })}
-
-                            {(list.length === 0 || target) && (
-                                <div className={cn("flex min-h-[96px] items-center justify-center rounded-2xl border-2 border-dashed px-5 text-center text-[15px] leading-[22px]", offer ? "border-white/35 text-white/85" : target ? "border-brand-300 text-brand-deep" : "border-line-strong text-ink-3")}>
-                                    {target ? "Let go to move it here" : EMPTY[status]}
+                                        <Plus className="h-[18px] w-[18px]" />
+                                    </button>
                                 </div>
-                            )}
-                        </section>
-                    );
-                })}
+
+                                {list.map((job) => {
+                                    const step = nextStep(job);
+                                    const place = job.is_remote ? "Remote" : jobPlace(job);
+                                    return (
+                                        <article
+                                            key={job.id}
+                                            draggable
+                                            onDragStart={(e) => {
+                                                e.dataTransfer.effectAllowed = "move";
+                                                e.dataTransfer.setData("text/plain", job.id);
+                                                setDragging(job.id);
+                                            }}
+                                            onDragEnd={() => {
+                                                setDragging(null);
+                                                setOver(null);
+                                            }}
+                                            className={cn("group relative cursor-grab rounded-2xl bg-white transition-[opacity,outline-color] outline-1 outline-transparent hover:outline-brand-300 active:cursor-grabbing", dragging === job.id && "opacity-40")}
+                                        >
+                                            <Link href={`/dashboard/applications/${job.id}`} draggable={false} className="block rounded-2xl p-4 outline-none focus-visible:ring-4 focus-visible:ring-brand/25">
+                                                <span className="flex items-center gap-3 pr-7">
+                                                    <CompanyMark name={job.company} size={36} />
+                                                    <span className="min-w-0">
+                                                        <span className="block truncate text-[15px] font-medium leading-5 text-ink">{job.company}</span>
+                                                        <span className="block truncate text-sm leading-5 text-ink-3">{place || job.type}</span>
+                                                    </span>
+                                                </span>
+                                                <span className="mt-3 block text-base font-medium leading-[22px] text-ink">{job.title}</span>
+                                                <span className="mt-2.5 flex items-end justify-between gap-3 text-sm">
+                                                    <span className={cn("min-w-0", step.tone === "overdue" ? "font-medium text-danger" : step.tone === "due" ? "font-medium text-warn" : "text-ink-3")}>{step.label}</span>
+                                                    {job.cv_match_score != null && <span className="shrink-0 font-medium tabular-nums text-brand">{job.cv_match_score}%</span>}
+                                                </span>
+                                            </Link>
+                                            <MoveMenu job={job} onMove={(s) => move(job, s)} onEdit={() => onEdit(job)} onDelete={() => onDelete(job)} />
+                                        </article>
+                                    );
+                                })}
+
+                                {(list.length === 0 || target) && (
+                                    <div className={cn("flex min-h-[96px] items-center justify-center rounded-2xl border-2 border-dashed px-5 text-center text-[15px] leading-[22px]", offer ? "border-white/35 text-white/85" : target ? "border-brand-300 text-brand-deep" : "border-line-strong text-ink-3")}>
+                                        {target ? "Let go to move it here" : EMPTY[status]}
+                                    </div>
+                                )}
+                            </section>
+                        );
+                    })}
+                </div>
             </div>
         </div>
     );

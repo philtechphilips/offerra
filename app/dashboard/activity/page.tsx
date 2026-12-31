@@ -101,7 +101,7 @@ export default function ActivityPage() {
             ) : items.length === 0 ? (
                 <EmptyState icon={Bell} title={filter === "unread" ? "You’re all caught up" : "Nothing yet"} body="Set a date on any job and the reminder lands here on the day." className="rounded-[26px] bg-soft py-20" />
             ) : (
-                <div className="max-w-[820px] space-y-10">
+                <div className="space-y-10">
                     {days.map(([name, list]) => (
                         <section key={name}>
                             <h2 className="font-display text-[19px] font-medium tracking-[-0.015em] text-ink">{name}</h2>

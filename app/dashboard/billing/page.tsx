@@ -272,7 +272,7 @@ function BillingContent() {
             <div className="space-y-10">
                 <PageHead title="Billing" subtitle="Your plan, what you’ve used and anything you’ve paid." />
 
-                <section className="grid overflow-hidden rounded-[26px] bg-brand text-white md:grid-cols-[minmax(0,1fr)_300px]">
+                <section className="grid overflow-hidden rounded-[26px] bg-brand text-white md:grid-cols-[minmax(0,1fr)_minmax(300px,25%)]">
                     <div className="p-7 sm:p-11">
                         <p className="text-[17px] text-white/85">Your plan</p>
                         <h2 className="mt-2 font-display text-[34px] font-medium leading-[40px] tracking-[-0.035em] sm:text-[44px] sm:leading-[50px]">Free, all of it</h2>

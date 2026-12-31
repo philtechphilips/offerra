@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import api from "@/app/lib/api";
 import { cn } from "@/app/lib/utils";
 import { cvName, type CvRecord } from "@/app/lib/cv";
 import { isLikelyHtml } from "@/app/lib/richText";
 import type { JobApplication } from "@/app/store/jobStore";
-import { CompanyMark, StageChip, inputClass } from "@/components/dashboard/ui";
 
 /** Shortest job description worth sending to the AI; the backend uses the same figure. */
 export const MIN_DESCRIPTION = 60;
@@ -62,71 +61,6 @@ const triggerClass =
     "flex min-h-[64px] w-full items-center gap-3.5 rounded-2xl border border-line-strong bg-white px-4 py-3 text-left outline-none transition-colors hover:border-brand-300 focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/10";
 const menuClass = "absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-line-strong bg-white";
 
-export function JobPicker({ jobs, loading, value, onChange }: { jobs: JobApplication[]; loading?: boolean; value: string | null; onChange: (job: JobApplication) => void }) {
-    const [open, setOpen] = useState(false);
-    const [query, setQuery] = useState("");
-    const close = useCallback(() => setOpen(false), []);
-    const ref = useDismiss(open, close);
-    const selected = jobs.find((j) => j.id === value);
-    const shown = useMemo(() => {
-        const q = query.trim().toLowerCase();
-        return q ? jobs.filter((j) => `${j.title} ${j.company}`.toLowerCase().includes(q)) : jobs;
-    }, [jobs, query]);
-
-    return (
-        <div ref={ref} className="relative">
-            <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={triggerClass}>
-                {selected ? (
-                    <>
-                        <CompanyMark name={selected.company} size={38} />
-                        <span className="min-w-0 flex-1">
-                            <span className="block truncate text-base font-medium leading-6 text-ink">{selected.title}</span>
-                            <span className="block truncate text-sm text-ink-3">{selected.company}</span>
-                        </span>
-                    </>
-                ) : (
-                    <span className="flex-1 text-base text-ink-3">{loading ? "Loading your jobs…" : "Choose a job"}</span>
-                )}
-                <ChevronDown className={cn("h-5 w-5 shrink-0 text-ink-4 transition-transform", open && "rotate-180")} />
-            </button>
-            {open && (
-                <div className={menuClass}>
-                    {jobs.length > 6 && (
-                        <div className="relative border-b border-line p-2.5">
-                            <Search className="pointer-events-none absolute left-6 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-4" />
-                            <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your jobs" aria-label="Search your jobs" className={cn(inputClass, "h-11 border-transparent bg-soft pl-10")} />
-                        </div>
-                    )}
-                    <div role="listbox" className="max-h-[320px] overflow-y-auto p-2">
-                        {shown.length === 0 && <p className="px-3 py-6 text-center text-[15px] text-ink-3">{jobs.length ? "No job matches that." : "You haven’t saved a job yet."}</p>}
-                        {shown.map((job) => (
-                            <button
-                                key={job.id}
-                                type="button"
-                                role="option"
-                                aria-selected={job.id === value}
-                                onClick={() => {
-                                    onChange(job);
-                                    setOpen(false);
-                                    setQuery("");
-                                }}
-                                className={cn("flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left hover:bg-soft", job.id === value && "bg-brand-50 hover:bg-brand-50")}
-                            >
-                                <CompanyMark name={job.company} size={34} />
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate text-[15px] font-medium leading-5 text-ink">{job.title}</span>
-                                    <span className="block truncate text-sm leading-5 text-ink-3">{job.company}</span>
-                                </span>
-                                <StageChip status={job.status} />
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-}
-
 export function CvPicker({ cvs, value, onChange }: { cvs: CvRecord[]; value: string | null; onChange: (id: string) => void }) {
     const [open, setOpen] = useState(false);
     const close = useCallback(() => setOpen(false), []);
@@ -180,10 +114,10 @@ export function CvPicker({ cvs, value, onChange }: { cvs: CvRecord[]; value: str
 }
 
 /** The job post, pasted by hand, with a word on how much is needed. */
-export function DescriptionBox({ value, onChange, autoFocus, rows = 10, placeholder = "Paste the whole job post: the role, what they want, what you’d do." }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; rows?: number; placeholder?: string }) {
+export function DescriptionBox({ value, onChange, autoFocus, fill, rows = 10, placeholder = "Paste the whole job post: the role, what they want, what you’d do." }: { value: string; onChange: (v: string) => void; autoFocus?: boolean; /** Take all the height there is. */ fill?: boolean; rows?: number; placeholder?: string }) {
     const short = value.trim().length > 0 && value.trim().length < MIN_DESCRIPTION;
     return (
-        <div>
+        <div className={cn(fill && "flex min-h-0 flex-1 flex-col")}>
             <textarea
                 value={value}
                 autoFocus={autoFocus}
@@ -191,9 +125,12 @@ export function DescriptionBox({ value, onChange, autoFocus, rows = 10, placehol
                 onChange={(e) => onChange(e.target.value.slice(0, MAX_DESCRIPTION))}
                 placeholder={placeholder}
                 aria-label="Job description"
-                className="block w-full resize-y rounded-2xl border border-line-strong bg-white px-4 py-3.5 text-[15px] leading-6 text-ink outline-none transition-colors placeholder:text-ink-4 hover:border-brand-300 focus:border-brand focus:ring-4 focus:ring-brand/10"
+                className={cn(
+                    "block w-full rounded-2xl border border-line-strong bg-white text-ink outline-none transition-colors placeholder:text-ink-4 hover:border-brand-300 focus:border-brand focus:ring-4 focus:ring-brand/10",
+                    fill ? "min-h-[260px] flex-1 resize-none px-5 py-5 text-base leading-[27px] sm:px-7 sm:py-6" : "resize-y px-4 py-3.5 text-[15px] leading-6"
+                )}
             />
-            <p className={cn("mt-2 text-sm", short ? "text-warn" : "text-ink-4")}>
+            <p className={cn("mt-2.5 shrink-0 text-[15px] leading-[22px]", short ? "text-warn" : "text-ink-4")}>
                 {short ? "A little more, please. The full post works best." : value.length > MAX_DESCRIPTION * 0.9 ? `${(MAX_DESCRIPTION - value.length).toLocaleString()} characters left` : "The full post works best, requirements included."}
             </p>
         </div>
@@ -215,14 +152,15 @@ export function Working({ title, steps, seconds }: { title: string; steps: strin
     const current = Math.min(steps.length - 1, Math.floor(elapsed / each));
     const progress = 1 - Math.exp((-2.2 * elapsed) / seconds);
     return (
-        <div role="status" className="rounded-[26px] bg-brand-50 px-6 py-9 sm:px-10 sm:py-12">
-            <h2 className="font-display text-[26px] font-medium leading-8 tracking-[-0.025em] text-ink">{title}</h2>
-            <div className="mt-6 h-1.5 overflow-hidden rounded-full bg-white">
+        <div role="status" className="flex flex-col justify-center rounded-[26px] bg-brand-50 px-6 py-12 sm:px-12 lg:min-h-[calc(100dvh-172px)]">
+            <div className="mx-auto w-full max-w-[820px]">
+            <h2 className="text-balance font-display text-[32px] font-medium leading-[38px] tracking-[-0.035em] text-ink sm:text-[48px] sm:leading-[54px]">{title}</h2>
+            <div className="mt-9 h-2 overflow-hidden rounded-full bg-white">
                 <div className="h-full rounded-full bg-brand transition-[width] duration-300 ease-linear" style={{ width: `${Math.max(4, progress * 100)}%` }} />
             </div>
-            <ol className="mt-7 space-y-3.5">
+            <ol className="mt-9 space-y-4">
                 {steps.map((step, i) => (
-                    <li key={step} className={cn("flex items-center gap-3 text-base transition-colors", i < current ? "text-ink-3" : i === current ? "font-medium text-ink" : "text-ink-4")}>
+                    <li key={step} className={cn("flex items-center gap-3.5 text-[18px] leading-7 transition-colors", i < current ? "text-ink-3" : i === current ? "font-medium text-ink" : "text-ink-4")}>
                         {i < current ? (
                             <Check className="h-5 w-5 text-brand" />
                         ) : (
@@ -234,7 +172,8 @@ export function Working({ title, steps, seconds }: { title: string; steps: strin
                     </li>
                 ))}
             </ol>
-            <p className="mt-7 text-sm text-ink-3">{elapsed > seconds * 1.3 ? "Nearly there. Long posts take a little longer." : `Usually about ${seconds} seconds.`}</p>
+            <p className="mt-9 text-base text-ink-3">{elapsed > seconds * 1.3 ? "Nearly there. Long posts take a little longer." : `Usually about ${seconds} seconds.`}</p>
+            </div>
         </div>
     );
 }

@@ -331,7 +331,7 @@ export default function DocSignPage() {
             />
 
             {isLoading ? (
-                <div className="grid animate-pulse gap-12 lg:grid-cols-[minmax(0,1fr)_400px]">
+                <div className="grid animate-pulse gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(400px,36%)]">
                     <div className="h-[420px] rounded-[22px] bg-soft" />
                     <div className="h-[420px] rounded-[22px] bg-soft" />
                 </div>
@@ -347,7 +347,7 @@ export default function DocSignPage() {
                     {uploadInput}
                 </label>
             ) : (
-                <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14">
+                <div className="grid items-start gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(400px,36%)] xl:gap-14">
                     <section className="min-w-0">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-base text-ink-3">
@@ -370,7 +370,7 @@ export default function DocSignPage() {
                                             type="button"
                                             onClick={() => {
                                                 setSelectedId(doc.id);
-                                                if (window.innerWidth < 1024) {
+                                                if (window.innerWidth < 1280) {
                                                     requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
                                                 }
                                             }}
@@ -404,9 +404,10 @@ export default function DocSignPage() {
                     </section>
 
                     {selected && previewUrl && (
-                        <section ref={previewRef} className="scroll-mt-6 lg:sticky lg:top-8">
+                        <section ref={previewRef} className="scroll-mt-6 xl:sticky xl:top-8">
                             <div className="rounded-[22px] bg-soft p-6">
-                                <div className="mx-auto max-w-[340px]">
+                                {/* As large as fits with the buttons still on screen (A4 is 1.414 times as tall as it is wide). */}
+                                <div className="mx-auto max-w-[max(340px,calc((100dvh-560px)/1.414))]">
                                     <PdfPreview url={previewUrl} page={previewPage} onPages={setPageCount} />
                                 </div>
                                 {(pageCount ?? 0) > 1 && (

@@ -47,7 +47,7 @@ function ReviewSkeleton() {
     return (
         <div className="animate-pulse space-y-8 pt-2">
             <div className="h-10 w-2/3 rounded-xl bg-soft" />
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,30%)]">
                 <div className="aspect-[1/1.2] rounded-[14px] bg-soft" />
                 <div className="hidden h-[420px] rounded-[22px] bg-soft lg:block" />
             </div>
@@ -148,14 +148,14 @@ function Review({ tailoring }: { tailoring: Tailoring }) {
                 </Link>
                 <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
                     <div className="min-w-0">
-                        <h1 className="max-w-[720px] font-display text-[30px] font-medium leading-[36px] tracking-[-0.03em] text-ink sm:text-[36px] sm:leading-[42px]">Your CV for {title}</h1>
+                        <h1 className="max-w-[1080px] font-display text-[30px] font-medium leading-[36px] tracking-[-0.03em] text-ink sm:text-[36px] sm:leading-[42px]">Your CV for {title}</h1>
                         <p className="mt-2 text-base text-ink-3">
                             {edits.length === 0
                                 ? "Your CV already says what this post asks for, so there was nothing worth rewriting."
                                 : `${edits.length} ${edits.length === 1 ? "line" : "lines"} rewritten. ${accepted === edits.length ? "All" : accepted} in use. Nothing is final until you save.`}
                         </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3 lg:shrink-0">
                         <DownloadMenu cv={cv} suffix={suffix} template={template} onTemplate={setTemplate} />
                         <Button variant="primary" icon={savedId && !dirty ? Check : undefined} loading={saving} disabled={Boolean(savedId) && !dirty} onClick={save}>
                             {savedId ? (dirty ? "Update saved copy" : "Saved") : "Save this CV"}
@@ -189,7 +189,7 @@ function Review({ tailoring }: { tailoring: Tailoring }) {
                 )}
             </AnimatePresence>
 
-            <div className={cn("grid items-start gap-10", view === "review" && "lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]")}>
+            <div className={cn("grid items-start gap-6 xl:gap-10", view === "review" && "lg:grid-cols-[minmax(0,1fr)_310px] xl:grid-cols-[minmax(0,1fr)_minmax(400px,30%)]")}>
                 <div className={cn("min-w-0", view === "final" && "mx-auto w-full max-w-[860px]")}>
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <Segmented
