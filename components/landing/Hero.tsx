@@ -28,7 +28,8 @@ const LOG = [
 
 /**
  * The page opens on the job board itself: four columns that climb like steps to a signed offer. Each
- * one ends on a whole card and they all stand on the same line.
+ * one ends on a whole card and they all stand on the same line. A phone gets the last column alone,
+ * since its log already tells the whole story.
  */
 export function Hero() {
     return (
@@ -50,20 +51,20 @@ export function Hero() {
                 </div>
 
                 <div className="mt-14 lg:mt-0 lg:pt-10">
-                    <div className="-mx-5 flex snap-x scroll-px-5 items-start gap-3.5 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:scroll-px-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-4 lg:items-end lg:gap-4 lg:overflow-visible lg:px-0">
-                        <Lane name="Saved" count={6} delay={0}>
+                    <div className="grid gap-3.5 sm:grid-cols-2 sm:items-end lg:grid-cols-4 lg:gap-4">
+                        <Lane name="Saved" count={6} delay={0} className="hidden lg:flex">
                             {SAVED.map((t) => (
                                 <TicketCard key={t.company} {...t} />
                             ))}
                             <More>5 more saved</More>
                         </Lane>
-                        <Lane name="Applied" count={12} delay={0.12}>
+                        <Lane name="Applied" count={12} delay={0.12} className="hidden lg:flex">
                             {APPLIED.map((t) => (
                                 <TicketCard key={t.company} {...t} />
                             ))}
                             <More>10 more applied</More>
                         </Lane>
-                        <Lane name="Interview" count={5} delay={0.24}>
+                        <Lane name="Interview" count={5} delay={0.24} className="hidden sm:flex">
                             <TicketCard company="Paystack" role="Senior Backend Engineer" match={94} date="Tuesday, 10:00" />
                             <Ready />
                             <TicketCard company="Flutterwave" role="Platform Engineer" match={91} date="Wednesday, 14:30" />
@@ -78,14 +79,14 @@ export function Hero() {
     );
 }
 
-function Lane({ name, count, delay, children }: { name: string; count: number; delay: number; children: React.ReactNode }) {
+function Lane({ name, count, delay, className, children }: { name: string; count: number; delay: number; className?: string; children: React.ReactNode }) {
     const reduced = useReducedMotion();
     return (
         <motion.div
             initial={reduced ? false : { opacity: 0, y: 90 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, delay: 0.15 + delay, ease }}
-            className="flex w-[272px] shrink-0 snap-start flex-col gap-2.5 rounded-[26px] bg-soft p-3 lg:w-auto lg:min-w-0"
+            className={cn("min-w-0 flex-col gap-2.5 rounded-[26px] bg-soft p-3", className)}
         >
             <LaneHead name={name} count={count} />
             {children}
@@ -164,7 +165,7 @@ function OfferLane() {
             initial={reduced ? false : { opacity: 0, y: 90 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 1, delay: 0.51, ease }}
-            className="flex w-[290px] shrink-0 snap-start flex-col rounded-[26px] bg-brand p-3 text-white lg:w-auto lg:min-w-0"
+            className="flex min-w-0 flex-col rounded-[26px] bg-brand p-3 text-white"
         >
             <LaneHead name="Offer" count={1} light />
             <div className="mt-2.5 rounded-[18px] bg-white p-5 text-ink">
