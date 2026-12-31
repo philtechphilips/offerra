@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Bell, CheckCircle2, Info, AlertTriangle, XCircle, MoreVertical, CheckCheck } from "lucide-react";
+import { Bell, CheckCircle2, Info, AlertTriangle, XCircle, CheckCheck } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNotificationStore, Notification } from "@/app/store/notificationStore";
 import { cn } from "@/app/lib/utils";

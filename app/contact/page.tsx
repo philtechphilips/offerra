@@ -1,180 +1,88 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { Clock, HelpCircle, Loader2, Send } from "lucide-react";
-import Link from 'next/link';
-import { Navbar } from "@/components/landing/Navbar";
-import { Footer } from "@/components/landing/Footer";
-import { SectionChip } from "@/components/landing/shared";
-import { cn } from "@/app/lib/utils";
+import { Check } from "lucide-react";
 import api from "@/app/lib/api";
-import { toast } from "sonner";
+import { errorMessage } from "@/app/lib/errors";
+import { cn } from "@/app/lib/utils";
+import { Field, FormError, SubmitButton, authLink } from "@/components/auth/AuthShell";
+import { Footer } from "@/components/landing/Footer";
+import { Navbar } from "@/components/landing/Navbar";
+import { wrap } from "@/components/landing/wrap";
+import { textareaClass } from "@/components/dashboard/ui";
+
+const EMPTY = { name: "", email: "", subject: "", message: "" };
 
 export default function ContactPage() {
-    const [formData, setFormData] = useState({
-        name: "",
-        email: "",
-        subject: "",
-        message: ""
-    });
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [form, setForm] = useState(EMPTY);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const [sentTo, setSentTo] = useState<string | null>(null);
+    const set = (key: keyof typeof EMPTY) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const submit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setIsSubmitting(true);
-        const loadingId = toast.loading("Sending your message…");
-
+        setBusy(true);
+        setError("");
         try {
-            await api.post("/contact", formData);
-            toast.success("Message sent. We'll get back to you soon.", { id: loadingId });
-            setFormData({ name: "", email: "", subject: "", message: "" });
-        } catch (err: any) {
-            toast.error(err.response?.data?.message || "Failed to send message. Please try again.", { id: loadingId });
+            await api.post("/contact", form);
+            setSentTo(form.email);
+            setForm(EMPTY);
+        } catch (err) {
+            setError(errorMessage(err, "That didn’t send. Try again."));
         } finally {
-            setIsSubmitting(false);
+            setBusy(false);
         }
     };
 
     return (
         <div className="min-h-screen bg-white">
             <Navbar />
-
-            <main>
-                <section className="relative overflow-hidden bg-[#F7F7FA] px-4 pb-20 pt-32 sm:px-6 sm:pt-[160px] lg:pb-[120px]">
-                    <div
-                        aria-hidden
-                        className="pointer-events-none absolute inset-x-0 top-0 h-[560px] bg-[linear-gradient(to_right,#EBEBF1_1px,transparent_1px),linear-gradient(to_bottom,#EBEBF1_1px,transparent_1px)] bg-[size:64px_64px] bg-[position:center_top] [mask-image:radial-gradient(ellipse_55%_60%_at_50%_30%,#000_30%,transparent_85%)]"
-                    />
-
-                    <div className="relative mx-auto grid max-w-[1200px] gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-20">
-                        <div data-rise-group className="lg:pt-4">
-                            <SectionChip>Contact</SectionChip>
-                            <h1 className="mt-6 text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-[#0B0B0D] sm:text-[60px] sm:leading-[64px]">
-                                Get in touch
-                            </h1>
-                            <p className="mt-6 max-w-[440px] text-[17px] leading-[27px] text-[#5B5C63] sm:text-lg sm:leading-7">
-                                Questions about a feature, billing or your account? Send us a message and we&apos;ll get back to you.
-                            </p>
-
-                            <div className="mt-10 space-y-3">
-                                <InfoRow icon={Clock} title="We usually reply within a day" body="Replies go to the email you enter in the form." />
-                                <InfoRow
-                                    icon={HelpCircle}
-                                    title="Looking for a quick answer?"
-                                    body={
-                                        <>
-                                            Most questions are covered in the{" "}
-                                            <Link href="/#faq" className="font-medium text-brand underline-offset-4 hover:underline">
-                                                FAQ
-                                            </Link>
-                                            .
-                                        </>
-                                    }
-                                />
-                            </div>
+            <main className={cn(wrap, "grid gap-14 pb-24 pt-[128px] lg:grid-cols-[minmax(0,1fr)_minmax(0,540px)] lg:gap-20 lg:pb-32 lg:pt-[168px]")}>
+                <div data-rise-group>
+                    <h1 className="font-display text-[46px] font-medium leading-[50px] tracking-[-0.045em] text-ink sm:text-[72px] sm:leading-[75px]">
+                        Say hello.
+                    </h1>
+                    <p className="mt-6 max-w-[430px] text-[18px] leading-[28px] text-ink-3 lg:text-[20px] lg:leading-[31px]">Stuck on something, found a bug or got an idea? Write to us and a person will write back, usually within a day.</p>
+                    <p className="mt-6 text-[17px] text-ink-3">
+                        In a hurry? Try the{" "}
+                        <Link href="/#faq" className={authLink}>
+                            common questions
+                        </Link>
+                        .
+                    </p>
+                </div>
+                <div data-rise className="rounded-[28px] bg-soft p-6 sm:p-10">
+                    {sentTo ? (
+                        <div role="status" className="flex min-h-[420px] flex-col items-start justify-center">
+                            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ok-bg text-ok">
+                                <Check className="h-7 w-7" strokeWidth={2.4} />
+                            </span>
+                            <h2 className="mt-6 font-display text-[34px] font-medium leading-10 tracking-[-0.035em] text-ink">Got it, thank you.</h2>
+                            <p className="mt-2 text-[17px] leading-[27px] text-ink-3">We’ll reply to {sentTo}.</p>
+                            <button onClick={() => setSentTo(null)} className={cn(authLink, "mt-6 text-[17px]")}>
+                                Send another message
+                            </button>
                         </div>
-
-                        <motion.div
-                            initial={{ opacity: 0, y: 16 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.4 }}
-                            className="rounded-[28px] border border-line bg-white p-6 sm:p-10"
-                        >
-                            <form className="space-y-5" onSubmit={handleSubmit}>
-                                <div className="grid gap-5 sm:grid-cols-2">
-                                    <div className="space-y-1.5">
-                                        <label htmlFor="contact-name" className={labelClass}>
-                                            Name
-                                        </label>
-                                        <input
-                                            id="contact-name"
-                                            type="text"
-                                            value={formData.name}
-                                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                            required
-                                            autoComplete="name"
-                                            placeholder="Your name"
-                                            className={fieldClass}
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <label htmlFor="contact-email" className={labelClass}>
-                                            Email
-                                        </label>
-                                        <input
-                                            id="contact-email"
-                                            type="email"
-                                            value={formData.email}
-                                            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                                            required
-                                            autoComplete="email"
-                                            placeholder="you@example.com"
-                                            className={fieldClass}
-                                        />
-                                    </div>
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label htmlFor="contact-subject" className={labelClass}>
-                                        Subject <span className="font-normal text-ink-4">(optional)</span>
-                                    </label>
-                                    <input
-                                        id="contact-subject"
-                                        type="text"
-                                        value={formData.subject}
-                                        onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
-                                        placeholder="e.g. Billing question"
-                                        className={fieldClass}
-                                    />
-                                </div>
-                                <div className="space-y-1.5">
-                                    <label htmlFor="contact-message" className={labelClass}>
-                                        Message
-                                    </label>
-                                    <textarea
-                                        id="contact-message"
-                                        rows={6}
-                                        value={formData.message}
-                                        onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                                        required
-                                        placeholder="How can we help?"
-                                        className={cn(fieldClass, "h-auto resize-none py-3 leading-[22px]")}
-                                    />
-                                </div>
-
-                                <button
-                                    type="submit"
-                                    disabled={isSubmitting}
-                                    className="inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-brand px-6 text-base font-medium text-white transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.98] disabled:opacity-60"
-                                >
-                                    {isSubmitting ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <Send className="h-[18px] w-[18px]" />}
-                                    {isSubmitting ? "Sending…" : "Send message"}
-                                </button>
-                            </form>
-                        </motion.div>
-                    </div>
-                </section>
+                    ) : (
+                        <form onSubmit={submit} className="space-y-6">
+                            {error && <FormError>{error}</FormError>}
+                            <div className="grid gap-6 sm:grid-cols-2">
+                                <Field label="Name" required autoComplete="name" value={form.name} onChange={set("name")} />
+                                <Field label="Email" type="email" required autoComplete="email" value={form.email} onChange={set("email")} />
+                            </div>
+                            <Field label="What’s it about?" value={form.subject} onChange={set("subject")} placeholder="Optional" />
+                            <label className="block space-y-2">
+                                <span className="block text-base font-medium text-ink">Your message</span>
+                                <textarea rows={6} required value={form.message} onChange={(e) => set("message")(e.target.value)} className={cn(textareaClass, "resize-y rounded-[14px] text-base leading-[26px]")} />
+                            </label>
+                            <SubmitButton loading={busy}>Send it</SubmitButton>
+                        </form>
+                    )}
+                </div>
             </main>
-
             <Footer />
-        </div>
-    );
-}
-
-const labelClass = "text-[13px] font-medium leading-[18px] text-ink-2";
-const fieldClass =
-    "h-[46px] w-full rounded-[10px] border border-line bg-white px-3.5 text-sm text-ink placeholder:text-ink-4 outline-none transition-colors hover:border-line-strong focus:border-brand focus:ring-4 focus:ring-brand/10";
-
-function InfoRow({ icon: Icon, title, body }: { icon: React.ComponentType<{ className?: string }>; title: string; body: React.ReactNode }) {
-    return (
-        <div className="flex max-w-[440px] items-start gap-3.5 rounded-2xl border border-line bg-white p-4">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-50 text-brand">
-                <Icon className="h-[18px] w-[18px]" />
-            </span>
-            <div>
-                <div className="text-[15px] font-medium leading-[22px] text-ink">{title}</div>
-                <p className="mt-0.5 text-sm leading-5 text-ink-3">{body}</p>
-            </div>
         </div>
     );
 }

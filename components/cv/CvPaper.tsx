@@ -27,12 +27,13 @@ export function CvPaper({ cv, template = "modern", line = (_, text) => text, ski
     // Children of an element with its own font size need their spacing divided by that size.
     const text = (size: number, leading: number) => ({ fontSize: em(size), lineHeight: leading / size });
 
-    const Heading = ({ children }: { children: ReactNode }) => (
+    // Plain functions rather than components, so a re-render keeps the lines (and keyboard focus) in place.
+    const heading = (children: ReactNode) => (
         <h3 style={{ ...text(t.heading, t.heading * 1.3), color: t.accent, marginTop: em(t.sectionGap / t.heading), paddingBottom: em(4 / t.heading), marginBottom: em(7 / t.heading), borderBottom: "1px solid #C9D2E6", fontWeight: 600 }}>
             {children}
         </h3>
     );
-    const Titled = ({ left, right, sub, first }: { left: string; right?: string; sub?: string; first: boolean }) => (
+    const titled = ({ left, right, sub, first }: { left: string; right?: string; sub?: string; first: boolean }) => (
         <div style={{ marginTop: first ? 0 : em(t.itemGap), marginBottom: em(2) }}>
             <div className="flex items-baseline justify-between gap-3">
                 <span style={{ ...text(t.base + 0.6, t.leading), fontWeight: 600 }}>{left}</span>
@@ -41,7 +42,7 @@ export function CvPaper({ cv, template = "modern", line = (_, text) => text, ski
             {sub && <div style={{ ...text(t.base, t.leading), color: CV_SOFT }}>{sub}</div>}
         </div>
     );
-    const Bullets = ({ items }: { items: { key: string; node: ReactNode }[] }) => (
+    const bullets = (items: { key: string; node: ReactNode }[]) => (
         <ul style={text(t.base, t.leading)}>
             {items.map((item) => (
                 <li key={item.key} className="flex" style={{ marginBottom: em(1.5 / t.base) }}>
@@ -87,27 +88,27 @@ export function CvPaper({ cv, template = "modern", line = (_, text) => text, ski
 
                 {cv.summary && (
                     <section>
-                        <Heading>Summary</Heading>
+                        {heading("Summary")}
                         <p style={text(t.base, t.leading)}>{line("summary", cv.summary)}</p>
                     </section>
                 )}
                 {cv.work_experience.length > 0 && (
                     <section>
-                        <Heading>Experience</Heading>
+                        {heading("Experience")}
                         {cv.work_experience.map((r, i) => (
                             <div key={i}>
-                                <Titled first={i === 0} left={r.title || r.company} right={r.duration} sub={r.title ? [r.company, r.location].filter(Boolean).join(", ") : r.location} />
-                                <Bullets items={r.bullets.map((b, j) => ({ key: `${i}-${j}`, node: line(`e${i}b${j}`, b) }))} />
+                                {titled({ first: i === 0, left: r.title || r.company, right: r.duration, sub: r.title ? [r.company, r.location].filter(Boolean).join(", ") : r.location })}
+                                {bullets(r.bullets.map((b, j) => ({ key: `${i}-${j}`, node: line(`e${i}b${j}`, b) })))}
                             </div>
                         ))}
                     </section>
                 )}
                 {cv.projects.length > 0 && (
                     <section>
-                        <Heading>Projects</Heading>
+                        {heading("Projects")}
                         {cv.projects.map((p, i) => (
                             <div key={i}>
-                                <Titled first={i === 0} left={p.name} right={p.url} />
+                                {titled({ first: i === 0, left: p.name, right: p.url })}
                                 {p.description && <p style={text(t.base, t.leading)}>{line(`p${i}`, p.description)}</p>}
                             </div>
                         ))}
@@ -115,7 +116,7 @@ export function CvPaper({ cv, template = "modern", line = (_, text) => text, ski
                 )}
                 {cv.skills.length > 0 && (
                     <section>
-                        <Heading>Skills</Heading>
+                        {heading("Skills")}
                         <p style={text(t.base, t.leading)}>
                             {cv.skills.map((s, i) => (
                                 <span key={s}>
@@ -128,21 +129,21 @@ export function CvPaper({ cv, template = "modern", line = (_, text) => text, ski
                 )}
                 {cv.education.length > 0 && (
                     <section>
-                        <Heading>Education</Heading>
+                        {heading("Education")}
                         {cv.education.map((e, i) => (
-                            <Titled key={i} first={i === 0} left={e.degree || e.institution} right={e.year} sub={[e.degree ? e.institution : "", e.gpa ? `Grade: ${e.gpa}` : ""].filter(Boolean).join(", ")} />
+                            <div key={i}>{titled({ first: i === 0, left: e.degree || e.institution, right: e.year, sub: [e.degree ? e.institution : "", e.gpa ? `Grade: ${e.gpa}` : ""].filter(Boolean).join(", ") })}</div>
                         ))}
                     </section>
                 )}
                 {cv.certifications.length > 0 && (
                     <section>
-                        <Heading>Certifications</Heading>
-                        <Bullets items={cv.certifications.map((c) => ({ key: c, node: c }))} />
+                        {heading("Certifications")}
+                        {bullets(cv.certifications.map((c) => ({ key: c, node: c })))}
                     </section>
                 )}
                 {cv.languages.length > 0 && (
                     <section>
-                        <Heading>Languages</Heading>
+                        {heading("Languages")}
                         <p style={text(t.base, t.leading)}>{cv.languages.join(", ")}</p>
                     </section>
                 )}
@@ -150,9 +151,9 @@ export function CvPaper({ cv, template = "modern", line = (_, text) => text, ski
                     .filter((s) => s.content.trim())
                     .map((s, i) => (
                         <section key={i}>
-                            <Heading>{s.title || "More"}</Heading>
+                            {heading(s.title || "More")}
                             {sectionLines(s.content).map((l, j) =>
-                                l.bullet ? <Bullets key={j} items={[{ key: String(j), node: l.text }]} /> : <p key={j} style={text(t.base, t.leading)}>{l.text}</p>
+                                l.bullet ? <div key={j}>{bullets([{ key: String(j), node: l.text }])}</div> : <p key={j} style={text(t.base, t.leading)}>{l.text}</p>
                             )}
                         </section>
                     ))}

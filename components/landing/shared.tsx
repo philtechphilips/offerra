@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ComponentType, ReactNode, RefObject } from "react";
 import { useInView, useReducedMotion } from "framer-motion";
-import { ArrowRight, Check, Download } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import { CHROME_STORE_URL } from "@/app/lib/constants";
 import { useAuthStore } from "@/app/store/authStore";
 
-/* Shared pieces for the marketing site, matching the Offerra Figma landing page. */
+/* Shared pieces for the marketing site (Figma: Offerra, "Landing v2"). */
 
 const noop = () => () => {};
 
@@ -45,45 +45,22 @@ export function useStartHref() {
     return hydrated && isLoggedIn ? "/dashboard" : "/signup";
 }
 
-export function SectionChip({ children, className }: { children: ReactNode; className?: string }) {
-    return (
-        <span
-            className={cn(
-                "inline-flex items-center rounded-full bg-[#DDE5FF] px-3.5 py-1.5 text-sm font-medium leading-5 text-[#1B3FC7]",
-                className
-            )}
-        >
-            {children}
-        </span>
-    );
-}
-
+/** Section headings on the marketing pages. */
 export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {
-    return (
-        <h2
-            className={cn(
-                "text-[36px] font-medium leading-[42px] tracking-[-0.03em] text-[#0B0B0D] sm:text-[44px] sm:leading-[50px] lg:text-[52px] lg:leading-[58px]",
-                className
-            )}
-        >
-            {children}
-        </h2>
-    );
+    return <h2 className={cn("font-display text-[38px] font-medium leading-[43px] tracking-[-0.04em] text-ink sm:text-[48px] sm:leading-[53px] lg:text-[58px] lg:leading-[63px]", className)}>{children}</h2>;
 }
 
-// Colours and hover states from the Figma button components (State=Default / State=Hover).
-const pill = {
+const tones = {
     blue: "bg-brand text-white hover:bg-brand-deep",
-    dark: "bg-[#0B0B0D] text-white hover:bg-[#2A2A33]",
-    white: "bg-white text-[#0B0B0D] hover:bg-[#EEF1FE]",
-    outline: "border border-[#D6D5CF] bg-white text-[#0B0B0D] hover:bg-[#EEF1FE]",
-    "outline-light": "border border-white/50 text-white hover:bg-white/[0.12]",
+    dark: "bg-ink text-white hover:bg-black",
+    white: "bg-white text-ink hover:bg-brand-50",
+    outline: "border border-line-strong bg-white text-ink hover:border-brand-300 hover:bg-brand-50",
+    "outline-light": "border border-white/40 text-white hover:bg-white/12",
 };
 
-// On hover the gap grows by 4px, so the icon nudges away from the label.
-const pillSize = {
-    sm: "h-[46px] gap-2.5 px-5 text-[15px] leading-5 hover:gap-3.5",
-    md: "h-[52px] gap-2 px-6 text-base leading-[22px] hover:gap-3",
+const sizes = {
+    sm: "h-11 gap-2 rounded-[11px] px-[18px] text-[15px]",
+    md: "h-[54px] gap-2.5 rounded-[14px] px-6 text-[17px]",
 };
 
 export function PillLink({
@@ -91,15 +68,15 @@ export function PillLink({
     tone = "blue",
     size = "md",
     icon: Icon,
-    iconAfter,
+    iconAfter: IconAfter,
     external,
     className,
     children,
     onClick,
 }: {
     href: string;
-    tone?: keyof typeof pill;
-    size?: keyof typeof pillSize;
+    tone?: keyof typeof tones;
+    size?: keyof typeof sizes;
     icon?: ComponentType<{ className?: string }>;
     iconAfter?: ComponentType<{ className?: string }>;
     external?: boolean;
@@ -108,17 +85,16 @@ export function PillLink({
     onClick?: () => void;
 }) {
     const classes = cn(
-        "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-medium transition-[background-color,gap,transform] duration-[180ms] ease-out active:scale-[0.98] motion-reduce:transition-none",
-        pill[tone],
-        pillSize[size],
+        "group inline-flex shrink-0 items-center justify-center whitespace-nowrap font-display font-medium outline-none transition-[background-color,border-color,transform] duration-200 focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.985] motion-reduce:transition-none",
+        tones[tone],
+        sizes[size],
         className
     );
-    const IconAfter = iconAfter;
     const content = (
         <>
-            {Icon && <Icon className="h-[18px] w-[18px] shrink-0" />}
+            {Icon && <Icon className="h-[19px] w-[19px] shrink-0" />}
             {children}
-            {IconAfter && <IconAfter className="h-[18px] w-[18px] shrink-0" />}
+            {IconAfter && <IconAfter className="h-[19px] w-[19px] shrink-0 transition-transform duration-200 group-hover:translate-x-1" />}
         </>
     );
     if (external) {
@@ -135,50 +111,19 @@ export function PillLink({
     );
 }
 
-export function StartButton({ tone = "blue", className }: { tone?: keyof typeof pill; className?: string }) {
+export function StartButton({ tone = "blue", className, children = "Get started free" }: { tone?: keyof typeof tones; className?: string; children?: ReactNode }) {
     const href = useStartHref();
     return (
         <PillLink href={href} tone={tone} iconAfter={ArrowRight} className={className}>
-            {href === "/dashboard" ? "Open dashboard" : "Get started free"}
+            {href === "/dashboard" ? "Open your dashboard" : children}
         </PillLink>
     );
 }
 
-export function ChromeButton({
-    tone = "outline",
-    size = "md",
-    className,
-}: {
-    tone?: keyof typeof pill;
-    size?: keyof typeof pillSize;
-    className?: string;
-}) {
+export function ChromeButton({ tone = "outline", size = "md", className }: { tone?: keyof typeof tones; size?: keyof typeof sizes; className?: string }) {
     return (
-        <PillLink href={CHROME_STORE_URL} external tone={tone} size={size} icon={size === "md" ? Download : undefined} iconAfter={size === "sm" ? Download : undefined} className={className}>
+        <PillLink href={CHROME_STORE_URL} external tone={tone} size={size} className={className}>
             Add to Chrome
         </PillLink>
-    );
-}
-
-/** A tick in a small circle, used in the feature checklists and the pricing letter. */
-export function CheckItem({
-    children,
-    circle = "#EEF1FE",
-    tick = "#2350F0",
-    className,
-}: {
-    children: ReactNode;
-    /** Circle and tick colours. */
-    circle?: string;
-    tick?: string;
-    className?: string;
-}) {
-    return (
-        <li className={cn("flex items-center gap-2.5", className)}>
-            <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full" style={{ background: circle }}>
-                <Check className="h-3 w-3" style={{ color: tick }} strokeWidth={2.5} />
-            </span>
-            {children}
-        </li>
     );
 }

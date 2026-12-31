@@ -7,24 +7,27 @@ import { cn } from "@/app/lib/utils";
 import { useAuthStore } from "@/app/store/authStore";
 import { Logo } from "@/components/dashboard/Sidebar";
 import { ChromeButton, useHydrated } from "./shared";
+import { wrap } from "./wrap";
 
 const LINKS = [
     { label: "Features", href: "/#features" },
-    { label: "Extension", href: "/#extension" },
     { label: "How it works", href: "/#how-it-works" },
+    { label: "Practice", href: "/#practice" },
     { label: "Pricing", href: "/#pricing" },
     { label: "FAQ", href: "/#faq" },
 ];
 
+const link = "rounded-[10px] px-3.5 py-2 font-display text-base font-medium text-ink-2 outline-none transition-colors hover:text-brand focus-visible:ring-4 focus-visible:ring-brand/20";
+
 export function Navbar() {
     const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
-    const hydrated = useHydrated();
-    const signedIn = hydrated && isLoggedIn;
+    const signedIn = useHydrated() && isLoggedIn;
     const [open, setOpen] = useState(false);
     const [scrolled, setScrolled] = useState(false);
 
     useEffect(() => {
         const onScroll = () => setScrolled(window.scrollY > 8);
+        onScroll();
         window.addEventListener("scroll", onScroll, { passive: true });
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
@@ -36,76 +39,49 @@ export function Navbar() {
         return () => document.removeEventListener("keydown", onKey);
     }, [open]);
 
-    const account = signedIn ? { label: "Dashboard", href: "/dashboard" } : { label: "Log in", href: "/login" };
-    const pillShadow = scrolled ? "shadow-[0_8px_24px_-12px_rgba(11,11,13,0.18)]" : "";
+    const account = signedIn ? { label: "Your dashboard", href: "/dashboard" } : { label: "Log in", href: "/login" };
 
     return (
-        <header className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:pt-[17px]">
-            <nav aria-label="Main" className="mx-auto flex max-w-[1200px] items-center justify-between gap-2 lg:justify-center">
-                <div className={cn("flex h-[53px] items-center rounded-full border border-[#E6E5E0] bg-white px-[18px] transition-shadow", pillShadow)}>
-                    <Logo />
-                </div>
-
-                <div className={cn("hidden h-[50px] items-center gap-0.5 rounded-full border border-[#E6E5E0] bg-white p-1.5 transition-shadow lg:flex", pillShadow)}>
+        <header className={cn("fixed inset-x-0 top-0 z-50 border-b bg-white transition-colors duration-300", scrolled || open ? "border-line" : "border-transparent")}>
+            <nav aria-label="Main" className={cn(wrap, "flex h-[72px] items-center justify-between lg:h-[80px]")}>
+                <Logo />
+                <div className="hidden items-center lg:flex">
                     {LINKS.map((l) => (
-                        <a
-                            key={l.href}
-                            href={l.href}
-                            className="rounded-full px-3.5 py-2 text-[15px] font-medium leading-5 text-[#2E2F35] transition-colors hover:bg-[#F3F3F6] hover:text-[#0B0B0D]"
-                        >
+                        <a key={l.href} href={l.href} className={link}>
                             {l.label}
                         </a>
                     ))}
-                    <span className="mx-px h-[18px] w-px bg-[#D6D5CF]" aria-hidden />
-                    <Link
-                        href={account.href}
-                        className="rounded-full px-3.5 py-2 text-[15px] font-medium leading-5 text-[#2E2F35] transition-colors hover:bg-[#F3F3F6] hover:text-[#0B0B0D]"
-                    >
+                </div>
+                <div className="hidden items-center gap-2 lg:flex">
+                    <Link href={account.href} className={cn(link, "text-ink")}>
                         {account.label}
                     </Link>
+                    <ChromeButton tone="blue" size="sm" />
                 </div>
-
-                <ChromeButton tone="dark" size="sm" className={cn("hidden lg:inline-flex", pillShadow)} />
-
                 <button
                     type="button"
                     aria-label={open ? "Close menu" : "Open menu"}
                     aria-expanded={open}
                     aria-controls="mobile-menu"
                     onClick={() => setOpen((o) => !o)}
-                    className={cn(
-                        "flex h-[50px] w-[50px] items-center justify-center rounded-full border border-[#E6E5E0] bg-white text-[#0B0B0D] lg:hidden",
-                        pillShadow
-                    )}
+                    className="-mr-2 flex h-11 w-11 items-center justify-center rounded-xl text-ink outline-none focus-visible:ring-4 focus-visible:ring-brand/20 lg:hidden"
                 >
-                    {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                    {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
                 </button>
             </nav>
 
             {open && (
-                <div
-                    id="mobile-menu"
-                    className="mx-auto mt-2 max-w-[1200px] rounded-3xl border border-[#E6E5E0] bg-white p-2 shadow-[0_24px_48px_-24px_rgba(11,11,13,0.25)] lg:hidden"
-                >
+                <div id="mobile-menu" className="h-[calc(100dvh-72px)] overflow-y-auto border-t border-line bg-white px-5 pb-8 pt-4 lg:hidden">
                     {LINKS.map((l) => (
-                        <a
-                            key={l.href}
-                            href={l.href}
-                            onClick={() => setOpen(false)}
-                            className="block rounded-2xl px-4 py-3 text-base font-medium text-[#2E2F35] hover:bg-[#F7F7FA]"
-                        >
+                        <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="block border-b border-line py-5 font-display text-[26px] font-medium leading-8 tracking-[-0.025em] text-ink">
                             {l.label}
                         </a>
                     ))}
-                    <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#EDEDF0] pt-3">
-                        <Link
-                            href={account.href}
-                            onClick={() => setOpen(false)}
-                            className="flex h-12 items-center justify-center rounded-full border border-[#D6D5CF] text-[15px] font-medium text-[#0B0B0D]"
-                        >
+                    <div className="mt-7 grid gap-3">
+                        <ChromeButton tone="blue" className="w-full" />
+                        <Link href={account.href} onClick={() => setOpen(false)} className="flex h-[54px] items-center justify-center rounded-[14px] border border-line-strong font-display text-[17px] font-medium text-ink">
                             {account.label}
                         </Link>
-                        <ChromeButton tone="dark" size="sm" className="h-12 w-full" />
                     </div>
                 </div>
             )}

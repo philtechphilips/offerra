@@ -4,14 +4,10 @@ import React, { useState, useEffect, useRef } from "react";
 import {
     Upload,
     FileText,
-    Clock,
-    Trash2,
     Download,
-    Check,
     PenLine,
     Loader2,
     Search,
-    RotateCcw,
     Share2,
     ChevronLeft,
     ChevronRight,
@@ -71,9 +67,6 @@ function relDay(value?: string | null) {
     return label === "Today" || label === "Yesterday" ? label.toLowerCase() : label;
 }
 
-function filledCount(doc?: Document | null) {
-    return (doc?.metadata?.fields ?? []).filter((f: any) => f && String(f.value ?? "").trim()).length;
-}
 
 export default function DocSignPage() {
     const [documents, setDocuments] = useState<Document[]>([]);
@@ -312,7 +305,6 @@ export default function DocSignPage() {
     const previewUrl = selected
         ? `${process.env.NEXT_PUBLIC_API_URL}/documents/${selected.id}/download?type=${selected.signed_path || selected.status === 'signed' ? 'signed' : 'original'}`
         : null;
-    const filled = filledCount(selected);
 
     const samePage = pageInfo.id === (selected?.id ?? null);
     const previewPage = samePage ? pageInfo.page : 1;

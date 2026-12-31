@@ -126,7 +126,6 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
 
     const handleFinalSave = async () => {
         let finalDataUrl = "";
-        let type = activeTab;
 
         if (activeTab === 'draw' && signaturePadRef.current) {
             finalDataUrl = signaturePadRef.current.toDataURL("image/png");

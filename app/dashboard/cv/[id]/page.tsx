@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, FileText, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
@@ -62,11 +62,13 @@ function Editor({ record }: { record: CvRecord }) {
     const [tab, setTab] = useState<"edit" | "preview">("edit");
     const [template, setTemplate] = useTemplate();
     const latest = useRef({ cv, name });
-    latest.current = { cv, name };
+    useEffect(() => {
+        latest.current = { cv, name };
+    });
     const first = useRef(true);
     const pending = useRef(false);
 
-    const save = useRef(async () => {
+    const save = useCallback(async () => {
         pending.current = false;
         setState("saving");
         try {
@@ -76,7 +78,7 @@ function Editor({ record }: { record: CvRecord }) {
             setState("failed");
             toast.error(errorMessage(err, "Your changes didn’t save."));
         }
-    }).current;
+    }, [record.id]);
 
     useEffect(() => {
         if (first.current) {

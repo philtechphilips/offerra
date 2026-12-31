@@ -29,7 +29,7 @@ export default function JobsPage() {
 }
 
 function Jobs() {
-    const { jobs, hasLoaded, fetchJobs, setSearch, setStatusFilter } = useJobStore();
+    const { jobs, hasLoaded, failed, fetchJobs, setSearch, setStatusFilter } = useJobStore();
     const router = useRouter();
     const params = useSearchParams();
     const [view, setView] = useState<"board" | "list">("board");
@@ -127,7 +127,9 @@ function Jobs() {
                 }
             />
 
-            {hasLoaded && jobs.length === 0 ? (
+            {failed && !hasLoaded ? (
+                <EmptyState icon={Briefcase} title="Your jobs didn’t load" body="Nothing is lost. Check your connection and try again." action={<Button onClick={() => fetchJobs()}>Try again</Button>} className="py-24" />
+            ) : hasLoaded && jobs.length === 0 ? (
                 <div className="grid items-center gap-10 rounded-[26px] bg-soft px-6 py-12 sm:px-12 lg:grid-cols-[1fr_auto]">
                     <div>
                         <h2 className="font-display text-[26px] font-medium leading-8 tracking-[-0.025em] text-ink">Start with one job you like</h2>

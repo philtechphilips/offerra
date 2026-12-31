@@ -87,11 +87,12 @@ interface JobState {
     stats: JobStats;
     isLoading: boolean;
     hasLoaded: boolean;
+    failed: boolean;
     isLoadingMore: boolean;
     isLoadingStats: boolean;
     search: string;
     statusFilter: string;
-    fetchJobs: (reset?: boolean) => Promise<void>;
+    fetchJobs: () => Promise<void>;
     loadMore: () => Promise<void>;
     fetchStats: () => Promise<void>;
     setSearch: (search: string) => void;
@@ -105,12 +106,13 @@ export const useJobStore = create<JobState>()((set, get) => ({
     stats: EMPTY_STATS,
     isLoading: false,
     hasLoaded: false,
+    failed: false,
     isLoadingMore: false,
     isLoadingStats: false,
     search: '',
     statusFilter: 'all',
 
-    fetchJobs: async (reset = true) => {
+    fetchJobs: async () => {
         const { search, statusFilter } = get();
         set({ isLoading: true });
 
@@ -126,12 +128,13 @@ export const useJobStore = create<JobState>()((set, get) => ({
                 meta: response.data?.meta ?? null,
                 isLoading: false,
                 hasLoaded: true,
+                failed: false,
             });
 
             // Refresh stats alongside the list so totals stay in sync.
             get().fetchStats();
-        } catch (err) {
-            set({ isLoading: false });
+        } catch {
+            set({ isLoading: false, failed: true });
         }
     },
 

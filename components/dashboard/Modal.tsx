@@ -10,7 +10,9 @@ import { Button } from "@/components/dashboard/ui";
 export function Modal({ open, onClose, title, subtitle, children, footer, width = 560 }: { open: boolean; onClose: () => void; title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; width?: number }) {
     const panel = useRef<HTMLDivElement>(null);
     const close = useRef(onClose);
-    close.current = onClose;
+    useEffect(() => {
+        close.current = onClose;
+    });
 
     useEffect(() => {
         if (!open) return;

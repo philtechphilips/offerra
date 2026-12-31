@@ -1,52 +1,32 @@
-"use client";
-
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { CompanyTile } from "@/components/landing/bits";
+import { PillLink, StartButton } from "@/components/landing/shared";
 import { Logo } from "@/components/dashboard/Sidebar";
-import { PillLink, SectionChip, useHydrated } from "@/components/landing/shared";
-import { useAuthStore } from "@/app/store/authStore";
 
 export default function NotFound() {
-    const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
-    const hydrated = useHydrated();
-    const signedIn = hydrated && isLoggedIn;
-
     return (
-        <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#F7F7FA] px-6 py-6 sm:px-10 sm:py-8">
-            {/* Same faint grid as the landing hero */}
-            <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#EBEBF1_1px,transparent_1px),linear-gradient(to_bottom,#EBEBF1_1px,transparent_1px)] bg-[size:64px_64px] bg-[position:center_center] [mask-image:radial-gradient(ellipse_50%_55%_at_50%_50%,#000_30%,transparent_85%)]"
-            />
-
-            <Logo className="relative" />
-
-            <main data-rise-group className="relative flex flex-1 flex-col items-center justify-center py-16 text-center">
-                <SectionChip>Error 404</SectionChip>
-                <h1 className="mt-6 text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-[#0B0B0D] sm:text-[64px] sm:leading-[68px]">
-                    Page not found
-                </h1>
-                <p className="mt-5 max-w-[440px] text-[17px] leading-[27px] text-[#5B5C63]">
-                    The page you&apos;re looking for doesn&apos;t exist or has moved.
-                </p>
-                <div className="mt-9 flex flex-col items-center gap-3 sm:flex-row">
-                    {signedIn ? (
-                        <PillLink href="/dashboard" iconAfter={ArrowRight}>
-                            Go to dashboard
-                        </PillLink>
-                    ) : (
-                        <PillLink href="/" icon={ArrowLeft}>
-                            Back to home
-                        </PillLink>
-                    )}
-                    {signedIn ? (
+        <div className="flex min-h-dvh flex-col px-6 py-7 sm:px-12">
+            <Logo />
+            <main className="mx-auto flex w-full max-w-[1100px] flex-1 flex-col justify-center gap-14 py-16 lg:flex-row lg:items-end lg:justify-between">
+                <div data-rise-group>
+                    <h1 className="font-display text-[46px] font-medium leading-[50px] tracking-[-0.045em] text-ink sm:text-[72px] sm:leading-[75px]">
+                        This page
+                        <br />
+                        got away.
+                    </h1>
+                    <p className="mt-6 max-w-[420px] text-[18px] leading-[28px] text-ink-3">The link may be old, or the page may have moved. Your jobs are right where you left them.</p>
+                    <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+                        <StartButton />
                         <PillLink href="/" tone="outline">
-                            Back to home
+                            Back to the start
                         </PillLink>
-                    ) : (
-                        <PillLink href="/login" tone="outline">
-                            Sign in
-                        </PillLink>
-                    )}
+                    </div>
+                </div>
+                <div aria-hidden data-rise className="flex items-end gap-3">
+                    {[120, 180, 240, 300].map((height, i) => (
+                        <span key={height} style={{ height }} className={`flex w-16 flex-col items-center rounded-[20px] pt-3 sm:w-24 ${i === 3 ? "border-2 border-dashed border-brand-300" : "bg-brand-50"}`}>
+                            {i < 3 && <CompanyTile name={["Kuda", "Stripe", "Paystack"][i]} size={44} />}
+                        </span>
+                    ))}
                 </div>
             </main>
         </div>

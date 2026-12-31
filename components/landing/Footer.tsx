@@ -1,29 +1,28 @@
-"use client";
-
 import Link from "next/link";
 import { CHROME_STORE_URL } from "@/app/lib/constants";
-import { useBillingEnabled } from "@/app/lib/useBillingEnabled";
 import { Logo } from "@/components/dashboard/Sidebar";
+import { cn } from "@/app/lib/utils";
+import { wrap } from "./wrap";
 
 const COLUMNS = [
     {
         title: "Product",
         links: [
             { label: "Features", href: "/#features" },
-            { label: "Chrome extension", href: CHROME_STORE_URL, external: true },
             { label: "How it works", href: "/#how-it-works" },
             { label: "Pricing", href: "/#pricing" },
+            { label: "Chrome extension", href: CHROME_STORE_URL },
         ],
     },
     {
-        title: "Resources",
+        title: "Help",
         links: [
-            { label: "FAQ", href: "/#faq" },
-            { label: "Contact", href: "/contact" },
+            { label: "Questions", href: "/#faq" },
+            { label: "Contact us", href: "/contact" },
         ],
     },
     {
-        title: "Legal",
+        title: "The small print",
         links: [
             { label: "Privacy", href: "/privacy" },
             { label: "Terms", href: "/terms" },
@@ -32,63 +31,45 @@ const COLUMNS = [
 ];
 
 export function Footer() {
-    const billingEnabled = useBillingEnabled();
-
     return (
-        <footer className="overflow-hidden border-t border-[#EDEDF0] bg-white px-4 pt-14 sm:px-6 sm:pt-16">
-            <div className="mx-auto max-w-[1200px]">
-                <div data-reveal-group className="flex flex-col gap-12 lg:flex-row lg:justify-between">
-                    <div className="max-w-[340px] space-y-5">
+        <footer className="bg-white">
+            <div className={cn(wrap, "py-16 lg:py-20")}>
+                <div className="flex flex-col gap-14 lg:flex-row lg:justify-between">
+                    <div className="max-w-[340px]">
                         <Logo />
-                        <p className="text-base leading-[25px] text-[#55565D]">
-                            The calm command center for your job search — from first click to signed offer.
-                        </p>
+                        <p className="mt-5 text-[17px] leading-[27px] text-ink-3">Your whole job search in one calm place, from first click to signed offer.</p>
                     </div>
-
-                    <div className="grid grid-cols-2 gap-x-16 gap-y-10 sm:grid-cols-3 lg:gap-x-[88px]">
+                    <div className="grid grid-cols-2 gap-x-14 gap-y-11 sm:grid-cols-3 lg:gap-x-24">
                         {COLUMNS.map((col) => (
                             <div key={col.title}>
-                                <div className="text-sm font-medium leading-5 text-[#8A8B95]">{col.title}</div>
-                                <ul className="mt-3.5 space-y-3.5">
-                                    {col.links.map((l) => (
-                                        <li key={l.label}>
-                                            {"external" in l && l.external ? (
-                                                <a
-                                                    href={l.href}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="text-[15px] font-medium leading-[22px] text-[#0B0B0D] hover:text-brand"
-                                                >
-                                                    {l.label}
-                                                </a>
-                                            ) : l.href.startsWith("/#") ? (
-                                                <a href={l.href} className="text-[15px] font-medium leading-[22px] text-[#0B0B0D] hover:text-brand">
-                                                    {l.label}
-                                                </a>
-                                            ) : (
-                                                <Link href={l.href} className="text-[15px] font-medium leading-[22px] text-[#0B0B0D] hover:text-brand">
-                                                    {l.label}
-                                                </Link>
-                                            )}
-                                        </li>
-                                    ))}
+                                <p className="text-base text-ink-4">{col.title}</p>
+                                <ul className="mt-4 space-y-3.5">
+                                    {col.links.map((l) => {
+                                        const cls = "font-display text-[17px] font-medium text-ink hover:text-brand";
+                                        return (
+                                            <li key={l.label}>
+                                                {l.href.startsWith("http") ? (
+                                                    <a href={l.href} target="_blank" rel="noopener noreferrer" className={cls}>
+                                                        {l.label}
+                                                    </a>
+                                                ) : l.href.startsWith("/#") ? (
+                                                    <a href={l.href} className={cls}>
+                                                        {l.label}
+                                                    </a>
+                                                ) : (
+                                                    <Link href={l.href} className={cls}>
+                                                        {l.label}
+                                                    </Link>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
                             </div>
                         ))}
                     </div>
                 </div>
-
-                <div className="mt-14 flex flex-col gap-2 text-sm leading-5 text-[#55565D] sm:flex-row sm:justify-between">
-                    <span>© {new Date().getFullYear()} Offerra AI. All rights reserved.</span>
-                    {billingEnabled === false && <span>Free during beta · No credit card needed</span>}
-                </div>
-            </div>
-
-            {/* Oversized wordmark, cropped by the bottom of the page */}
-            <div aria-hidden data-reveal className="mx-auto mt-16 h-[13vw] max-h-[220px] max-w-[1200px] select-none overflow-hidden">
-                <div className="wordmark whitespace-nowrap text-center text-[21vw] leading-[0.8] text-[#EEF1FE]! min-[1440px]:text-[300px]">
-                    Offerra<span className="text-[#DDE5FF]">.</span>
-                </div>
+                <p className="mt-16 border-t border-line pt-7 text-base text-ink-3">© {new Date().getFullYear()} Offerra</p>
             </div>
         </footer>
     );

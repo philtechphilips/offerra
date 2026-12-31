@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import api from "@/app/lib/api";
 import { cn } from "@/app/lib/utils";
@@ -65,7 +65,7 @@ const menuClass = "absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden ro
 export function JobPicker({ jobs, loading, value, onChange }: { jobs: JobApplication[]; loading?: boolean; value: string | null; onChange: (job: JobApplication) => void }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
-    const close = useRef(() => setOpen(false)).current;
+    const close = useCallback(() => setOpen(false), []);
     const ref = useDismiss(open, close);
     const selected = jobs.find((j) => j.id === value);
     const shown = useMemo(() => {
@@ -129,7 +129,7 @@ export function JobPicker({ jobs, loading, value, onChange }: { jobs: JobApplica
 
 export function CvPicker({ cvs, value, onChange }: { cvs: CvRecord[]; value: string | null; onChange: (id: string) => void }) {
     const [open, setOpen] = useState(false);
-    const close = useRef(() => setOpen(false)).current;
+    const close = useCallback(() => setOpen(false), []);
     const ref = useDismiss(open, close);
     const selected = cvs.find((c) => c.id === value) ?? cvs[0];
     const note = (cv: CvRecord) => (cv.is_tailored ? "Tailored copy" : cv.is_active ? "Your main CV" : cv.document.current_title || "Uploaded CV");

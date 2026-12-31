@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { forwardRef } from "react";
 import type { ButtonHTMLAttributes, ComponentType, ReactNode } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 
 /* Shared building blocks for the dashboard, matching the Offerra Figma file. */
@@ -211,36 +211,6 @@ export function PageHead({
     );
 }
 
-/** A white card that starts with a numbered step, as on the AI tool screens. */
-export function StepCard({
-    n,
-    title,
-    subtitle,
-    children,
-    className,
-}: {
-    n: number;
-    title: ReactNode;
-    subtitle?: ReactNode;
-    children?: ReactNode;
-    className?: string;
-}) {
-    return (
-        <Card className={cn("space-y-3.5 p-5", className)}>
-            <div className="flex items-center gap-3">
-                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
-                    {n}
-                </span>
-                <div className="min-w-0">
-                    <div className="font-display text-[17px] font-medium leading-6 text-ink">{title}</div>
-                    {subtitle && <div className="truncate text-sm text-ink-3">{subtitle}</div>}
-                </div>
-            </div>
-            {children}
-        </Card>
-    );
-}
-
 export function Segmented<T extends string>({
     options,
     value,
@@ -302,125 +272,6 @@ export function initials(name?: string | null) {
     const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return "U";
     return parts.map((p) => p[0]).join("").slice(0, 2).toUpperCase();
-}
-
-export function Progress({ value, className, barClass = "bg-brand" }: { value: number; className?: string; barClass?: string }) {
-    const pct = Math.max(0, Math.min(100, value));
-    return (
-        <div className={cn("h-1.5 w-full overflow-hidden rounded-[3px] bg-soft", className)}>
-            <div className={cn("h-full rounded-[3px] transition-all", barClass)} style={{ width: `${pct}%` }} />
-        </div>
-    );
-}
-
-/** A circular score, e.g. readiness 78%. */
-export function Ring({
-    value,
-    size = 104,
-    stroke = 8,
-    label,
-    className,
-    trackClass = "stroke-soft",
-    barClass = "stroke-brand",
-    textClass = "text-ink",
-}: {
-    value: number;
-    size?: number;
-    stroke?: number;
-    label?: ReactNode;
-    className?: string;
-    trackClass?: string;
-    barClass?: string;
-    textClass?: string;
-}) {
-    const r = (size - stroke) / 2;
-    const c = 2 * Math.PI * r;
-    const pct = Math.max(0, Math.min(100, value));
-    return (
-        <div className={cn("relative shrink-0", className)} style={{ width: size, height: size }}>
-            <svg width={size} height={size} className="-rotate-90">
-                <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className={trackClass} />
-                <circle
-                    cx={size / 2}
-                    cy={size / 2}
-                    r={r}
-                    fill="none"
-                    strokeWidth={stroke}
-                    strokeLinecap="round"
-                    strokeDasharray={c}
-                    strokeDashoffset={c - (pct / 100) * c}
-                    className={cn("transition-all duration-700", barClass)}
-                />
-            </svg>
-            <span className={cn("absolute inset-0 flex items-center justify-center font-medium tracking-tight", textClass)}>
-                {label ?? `${Math.round(pct)}%`}
-            </span>
-        </div>
-    );
-}
-
-/** A selectable file row (resume picker). */
-export function FileOption({
-    selected,
-    title,
-    meta,
-    onClick,
-    icon: Icon,
-    action,
-}: {
-    selected: boolean;
-    title: ReactNode;
-    meta?: ReactNode;
-    onClick?: () => void;
-    icon: ComponentType<{ className?: string }>;
-    /** An extra control shown before the radio, e.g. a preview button. */
-    action?: ReactNode;
-}) {
-    return (
-        <div
-            role="radio"
-            aria-checked={selected}
-            tabIndex={0}
-            onClick={onClick}
-            onKeyDown={(e) => {
-                if (e.target !== e.currentTarget) return;
-                if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onClick?.();
-                }
-            }}
-            className={cn(
-                "flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3.5 text-left outline-none transition-colors focus-visible:ring-4 focus-visible:ring-brand/15",
-                selected ? "border-brand bg-brand-50" : "border-line bg-white hover:border-line-strong"
-            )}
-        >
-            <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px]", selected ? "bg-white text-brand" : "bg-soft text-ink-3")}>
-                <Icon className="h-[18px] w-[18px]" />
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-medium leading-[22px] text-ink">{title}</span>
-                {meta && <span className="block truncate text-sm leading-5 text-ink-3">{meta}</span>}
-            </span>
-            {action}
-            <span
-                className={cn(
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full",
-                    selected ? "bg-brand text-white" : "border border-line-strong bg-white"
-                )}
-            >
-                {selected && <Check className="h-3 w-3" strokeWidth={3} />}
-            </span>
-        </div>
-    );
-}
-
-export function SectionLabel({ dot = "bg-brand", children }: { dot?: string; children: ReactNode }) {
-    return (
-        <div className="flex items-center gap-2 text-sm font-medium leading-5 text-ink-2">
-            <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
-            {children}
-        </div>
-    );
 }
 
 export function EmptyState({

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, CreditCard, ShieldCheck, Sparkles, Clock, Activity } from "lucide-react";
+import { Check, CreditCard, ShieldCheck, Clock, Activity } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/app/lib/utils";
 import api from "@/app/lib/api";
