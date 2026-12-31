@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
-import * as pdfjs from "pdfjs-dist";
-import { PDFDocument, rgb, StandardFonts, degrees } from "pdf-lib";
+import { pdfjs } from "./pdf";
 import SignaturePad from "signature_pad";
 import {
     Check,
@@ -37,34 +36,7 @@ import api from "@/app/lib/api";
 import { cn } from "@/app/lib/utils";
 import { Button, Chip } from "@/components/dashboard/ui";
 import SignatureModal from "./SignatureModal";
-import { ADDITIONAL_FONTS, type FontConfig } from "./fonts";
-
-// Set up PDF.js worker with a stable version
-const PDFJS_VERSION = '5.6.205'; 
-pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.worker.min.mjs`;
-
-interface Field {
-    id: string;
-    type: 'text' | 'signature' | 'date' | 'checkbox' | 'initials' | 'drawing';
-    x: number; 
-    y: number; 
-    value: string;
-    page: number;
-    // New properties
-    width: number; // pixels (scaled)
-    height: number;
-    fontSize: number;
-    fontFamily: string;
-    color: string;
-    isBold: boolean;
-    isItalic: boolean;
-    owner_type?: 'owner' | 'guest';
-}
-
-const CUSTOM_FONTS_META: Record<string, string> = ADDITIONAL_FONTS.reduce((acc, f) => {
-    acc[f.id] = f.url;
-    return acc;
-}, {} as Record<string, string>);
+import { FACES, LINE_HEIGHT, TEXT_PADDING, cssFont, stamp, toBase64, uniqueFields, type Field, type Watermark } from "./stamp";
 
 type Tool = 'hand' | 'text' | 'signature' | 'date' | 'checkbox' | 'initials' | 'drawing';
 
@@ -73,7 +45,7 @@ const DEFAULT_TEXT_FIELD: Partial<Field> = {
     fontFamily: 'Helvetica',
     color: '#000000',
     width: 200,
-    height: 40,
+    height: 28,
     isBold: false,
     isItalic: false
 };
@@ -82,6 +54,10 @@ const DEFAULT_SIG_FIELD: Partial<Field> = {
     width: 180,
     height: 60
 };
+
+/** Written out, so 03/04 can't be read as March or April. */
+const readableDate = (date: Date) => date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const today = () => readableDate(new Date());
 
 const DEFAULT_CHECKBOX: Partial<Field> = {
     width: 24,
@@ -101,7 +77,8 @@ interface PdfEditorProps {
     onSaved?: () => void;
     onClose?: () => void;
     guestToken?: string;
-    onGuestSubmitted?: () => void;
+    /** Gets the finished PDF, so the signer can keep a copy. */
+    onGuestSubmitted?: (pdf: Blob) => void;
     /** Shown in the top bar, e.g. the document's name. Defaults to "Fill & sign". */
     title?: string;
     /** Shown under the title, e.g. who sent it. Defaults to the page count. */
@@ -118,14 +95,32 @@ interface PdfPageProps {
     onFieldClick: (id: string) => void;
     onFieldRemove: (id: string, e?: React.MouseEvent) => void;
     onFieldUpdate: (id: string, updates: Partial<Field>) => void;
-    onFieldPageMove: (id: string, e: any) => void;
-    onCanvasClick: (page: number, x: number, y: number, dataValue?: string) => void;
+    onFieldPageMove: (id: string, clientX: number, clientY: number, grabX: number, grabY: number) => void;
+    onCanvasClick: (page: number, x: number, y: number, ink?: Pick<Field, 'value' | 'width' | 'height'>) => void;
     onOpenSignature: (fieldId: string) => void;
     activeTool: Tool;
     canEditField: (field: Field) => boolean;
 }
 
 type ResizeHandle = 'nw' | 'ne' | 'se' | 'sw';
+
+/** A text box as tall as its words, so nothing someone typed is hidden or cut off. */
+function GrowingText({ field, scale, onHeight, ...props }: { field: Field; scale: number; onHeight: (height: number) => void } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+    const ref = useRef<HTMLTextAreaElement>(null);
+    const report = useRef(onHeight);
+    useEffect(() => {
+        report.current = onHeight;
+    });
+    useEffect(() => {
+        const box = ref.current;
+        if (!box) return;
+        box.style.height = "0px";
+        const height = Math.max(field.fontSize * LINE_HEIGHT + TEXT_PADDING * 2, Math.round((box.scrollHeight / scale) * 2) / 2);
+        box.style.height = "";
+        if (Math.abs(height - field.height) > 1.5) report.current(height);
+    }, [field.value, field.width, field.height, field.fontSize, field.fontFamily, field.isBold, field.isItalic, scale]);
+    return <textarea ref={ref} {...props} />;
+}
 
 const PdfPage = React.memo(({ 
     pdf, 
@@ -144,8 +139,9 @@ const PdfPage = React.memo(({
 }: PdfPageProps) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const inkCanvasRef = useRef<HTMLCanvasElement>(null);
-    const signaturePadRef = useRef<SignaturePad | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    /** Letting go after a drag also counts as a click, and that mustn't tick a checkbox. */
+    const dragged = useRef(false);
     const [isRendered, setIsRendered] = useState(false);
     
     // Interaction state
@@ -159,36 +155,42 @@ const PdfPage = React.memo(({
         startFieldY: number;
         startWidth: number;
         startHeight: number;
+        /** From the middle of the field to where it was grabbed. */
+        grabX: number;
+        grabY: number;
     } | null>(null);
 
-    // Drawing Engine
+    // Freehand ink. Each stroke becomes its own field, exactly where it was drawn.
+    const onInk = useRef(onCanvasClick);
     useEffect(() => {
-        if (!inkCanvasRef.current || activeTool !== 'drawing') return;
-        
-        signaturePadRef.current = new SignaturePad(inkCanvasRef.current, {
-            minWidth: 1.5,
-            maxWidth: 4,
-            penColor: "rgb(0, 0, 0)"
+        onInk.current = onCanvasClick;
+    });
+    useEffect(() => {
+        const canvas = inkCanvasRef.current;
+        if (!canvas || activeTool !== 'drawing') return;
+        const ratio = Math.max(2, window.devicePixelRatio || 1);
+        canvas.width = canvas.offsetWidth * ratio;
+        canvas.height = canvas.offsetHeight * ratio;
+        canvas.getContext("2d")?.scale(ratio, ratio);
+        const pad = new SignaturePad(canvas, { minWidth: 1, maxWidth: 2.6, penColor: "rgb(14, 26, 60)" });
+        pad.addEventListener("endStroke", () => {
+            if (pad.isEmpty()) return;
+            // Keep only the inked part, so a drawing never sits over the rest of the page.
+            const points = pad.toData().flatMap((stroke) => stroke.points);
+            const [w, h] = [canvas.offsetWidth, canvas.offsetHeight];
+            const left = Math.max(0, Math.min(...points.map((p) => p.x)) - 6);
+            const top = Math.max(0, Math.min(...points.map((p) => p.y)) - 6);
+            const width = Math.min(w, Math.max(...points.map((p) => p.x)) + 6) - left;
+            const height = Math.min(h, Math.max(...points.map((p) => p.y)) + 6) - top;
+            const cut = document.createElement("canvas");
+            cut.width = Math.ceil(width * ratio);
+            cut.height = Math.ceil(height * ratio);
+            cut.getContext("2d")?.drawImage(canvas, left * ratio, top * ratio, cut.width, cut.height, 0, 0, cut.width, cut.height);
+            pad.clear();
+            onInk.current(pageNumber, (left + width / 2) / w, (top + height / 2) / h, { value: cut.toDataURL(), width: width / scale, height: height / scale });
         });
-
-        return () => {
-            if (signaturePadRef.current) {
-                signaturePadRef.current.off();
-                signaturePadRef.current = null;
-            }
-        };
-    }, [activeTool]);
-
-    const handleInkEnd = () => {
-        if (!signaturePadRef.current || signaturePadRef.current.isEmpty() || !containerRef.current) return;
-        
-        const dataUrl = signaturePadRef.current.toDataURL();
-        // Clear immediately so it doesn't double-render
-        signaturePadRef.current.clear();
-        
-        // Pass the dataUrl to the parent to create the field
-        onCanvasClick(pageNumber, 0.5, 0.5, dataUrl); 
-    };
+        return () => pad.off();
+    }, [activeTool, pageNumber, scale]);
 
     useEffect(() => {
         let renderTask: any = null;
@@ -207,17 +209,16 @@ const PdfPage = React.memo(({
 
                 if (!context) return;
                 
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-
-                if (inkCanvasRef.current) {
-                    inkCanvasRef.current.height = viewport.height;
-                    inkCanvasRef.current.width = viewport.width;
-                }
+                const ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+                canvas.height = Math.floor(viewport.height * ratio);
+                canvas.width = Math.floor(viewport.width * ratio);
+                canvas.style.width = `${viewport.width}px`;
+                canvas.style.height = `${viewport.height}px`;
 
                 const renderContext = {
                     canvasContext: context,
                     viewport: viewport,
+                    transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
                 };
 
                 renderTask = page.render(renderContext);
@@ -246,13 +247,15 @@ const PdfPage = React.memo(({
         onCanvasClick(pageNumber, x, y);
     };
 
-    const startInteraction = (id: string, type: 'move' | 'resize', e: React.MouseEvent, handle?: ResizeHandle) => {
+    const startInteraction = (id: string, type: 'move' | 'resize', e: React.PointerEvent, handle?: ResizeHandle) => {
         e.stopPropagation();
         onFieldClick(id);
         const field = fields.find(f => f.id === id);
         if (!field) return;
         if (!canEditField(field)) return;
+        const rect = canvasRef.current?.getBoundingClientRect();
 
+        dragged.current = false;
         setInteraction({
             id,
             type,
@@ -262,22 +265,26 @@ const PdfPage = React.memo(({
             startFieldX: field.x,
             startFieldY: field.y,
             startWidth: field.width,
-            startHeight: field.height
+            startHeight: field.height,
+            grabX: rect ? e.clientX - rect.left - field.x * rect.width : 0,
+            grabY: rect ? e.clientY - rect.top - field.y * rect.height : 0,
         });
     };
 
     useEffect(() => {
         if (!interaction || !canvasRef.current) return;
 
-        const handleMouseMove = (e: MouseEvent) => {
+        const handleMouseMove = (e: PointerEvent) => {
             if (!canvasRef.current) return;
             const rect = canvasRef.current.getBoundingClientRect();
             
             const dx = (e.clientX - interaction.startX);
             const dy = (e.clientY - interaction.startY);
+            if (Math.hypot(dx, dy) > 3) dragged.current = true;
+            if (!dragged.current) return;
 
             if (interaction.type === 'move') {
-                onFieldPageMove(interaction.id, e);
+                onFieldPageMove(interaction.id, e.clientX, e.clientY, interaction.grabX, interaction.grabY);
             } else {
                 if (!interaction.handle) return;
 
@@ -335,22 +342,24 @@ const PdfPage = React.memo(({
 
         const handleMouseUp = () => setInteraction(null);
 
-        window.addEventListener('mousemove', handleMouseMove);
-        window.addEventListener('mouseup', handleMouseUp);
+        window.addEventListener('pointermove', handleMouseMove);
+        window.addEventListener('pointerup', handleMouseUp);
+        window.addEventListener('pointercancel', handleMouseUp);
         return () => {
-            window.removeEventListener('mousemove', handleMouseMove);
-            window.removeEventListener('mouseup', handleMouseUp);
+            window.removeEventListener('pointermove', handleMouseMove);
+            window.removeEventListener('pointerup', handleMouseUp);
+            window.removeEventListener('pointercancel', handleMouseUp);
         };
-    }, [interaction, scale, onFieldUpdate]);
+    }, [interaction, scale, onFieldUpdate, onFieldPageMove]);
 
     return (
         <div
             ref={containerRef}
             data-page-number={pageNumber}
-            className="relative mb-10 rounded-sm border border-line bg-white shadow-[0_12px_32px_-16px_rgba(29,29,39,0.22)] last:mb-0 pdf-page-container"
+            className="relative mb-10 border border-line bg-white last:mb-0 pdf-page-container"
         >
-            <div aria-hidden className="absolute -left-10 top-0 hidden font-mono text-[11px] font-medium leading-4 text-ink-4 sm:block">
-                {String(pageNumber).padStart(2, "0")}
+            <div aria-hidden className="absolute -left-9 top-0 hidden text-[15px] leading-5 text-ink-4 sm:block">
+                {pageNumber}
             </div>
             
             <canvas
@@ -366,9 +375,7 @@ const PdfPage = React.memo(({
             {activeTool === 'drawing' && (
                 <canvas 
                     ref={inkCanvasRef}
-                    className="absolute inset-0 z-40 cursor-pencil touch-none"
-                    style={{ width: '100%', height: '100%' }}
-                    onMouseUp={handleInkEnd}
+                    className="absolute inset-0 z-40 h-full w-full cursor-crosshair touch-none"
                 />
             )}
 
@@ -376,9 +383,9 @@ const PdfPage = React.memo(({
             {fields.map(field => (
                 <div
                     key={field.id}
-                    onMouseDown={(e) => startInteraction(field.id, 'move', e)}
+                    onPointerDown={(e) => startInteraction(field.id, 'move', e)}
                     className={cn(
-                        "absolute group transition-shadow",
+                        "group absolute touch-none",
                         selectedFieldId === field.id ? "z-30 rounded ring-2 ring-brand" : "z-20 rounded ring-1 ring-transparent hover:ring-brand-300",
                         !canEditField(field) && "opacity-80"
                     )}
@@ -392,7 +399,14 @@ const PdfPage = React.memo(({
                 >
                     {field.type === 'text' || field.type === 'date' ? (
                         <div className="w-full h-full relative group/field">
-                            <textarea
+                            <GrowingText
+                                field={field}
+                                scale={scale}
+                                onHeight={(height) => {
+                                    if (!canEditField(field)) return;
+                                    const page = (canvasRef.current?.offsetHeight ?? 0) / scale;
+                                    if (page) onFieldUpdate(field.id, { height, y: field.y + (height - field.height) / 2 / page });
+                                }}
                                 value={field.value}
                                 onChange={(e) => {
                                     if (!canEditField(field)) return;
@@ -417,29 +431,31 @@ const PdfPage = React.memo(({
                                 tabIndex={activeTool === 'hand' || !canEditField(field) ? -1 : 0}
                                 spellCheck={false}
                                 className={cn(
-                                    "w-full h-full bg-transparent p-1 outline-none resize-none overflow-hidden leading-tight transition-all",
+                                    "block h-full w-full resize-none overflow-hidden bg-transparent outline-none",
                                     activeTool === 'hand' && "pointer-events-none select-none",
                                     field.isBold && "font-bold",
                                     field.isItalic && "italic"
                                 )}
                                 style={{ 
                                     fontSize: `${field.fontSize * scale}px`,
-                                    fontFamily: `${field.fontFamily}, sans-serif`,
+                                    lineHeight: LINE_HEIGHT,
+                                    padding: `${TEXT_PADDING * scale}px`,
+                                    fontFamily: cssFont(field),
                                     color: field.color
                                 }}
-                                placeholder="..."
+                                placeholder="Type here"
                             />
                             {field.type === 'date' && (
-                                <div className="absolute top-1 right-1 opacity-0 group-hover/field:opacity-100 transition-opacity">
+                                <div className="absolute right-1 top-1 opacity-0 transition-opacity group-hover/field:opacity-100 max-sm:opacity-100">
                                     <div className="relative">
-                                        <Calendar className="h-3 w-3 text-brand" />
+                                        <Calendar className="h-4 w-4 text-brand" />
                                         <input
                                             type="date"
                                             aria-label="Pick a date"
                                             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                                             onChange={(e) => {
                                                 if (!canEditField(field)) return;
-                                                onFieldUpdate(field.id, { value: e.target.value });
+                                                if (e.target.value) onFieldUpdate(field.id, { value: readableDate(new Date(`${e.target.value}T12:00`)) });
                                             }}
                                         />
                                     </div>
@@ -450,15 +466,15 @@ const PdfPage = React.memo(({
                         <div
                             onClick={(e) => {
                                 e.stopPropagation();
-                                if (!canEditField(field)) return;
+                                if (!canEditField(field) || dragged.current) return;
                                 onFieldUpdate(field.id, { value: field.value === 'true' ? 'false' : 'true' });
                             }}
                             className={cn(
-                                "w-full h-full flex items-center justify-center rounded-md border cursor-pointer transition-colors",
+                                "flex h-full w-full cursor-pointer items-center justify-center border transition-colors",
                                 field.value === 'true' ? "border-brand bg-brand" : "border-line-strong bg-white hover:bg-soft"
                             )}
                         >
-                            {field.value === 'true' && <Check className="h-4 w-4 text-white" strokeWidth={3} />}
+                            {field.value === 'true' && <Check className="aspect-square h-[70%] w-auto text-white" strokeWidth={3} />}
                         </div>
                     ) : field.type === 'initials' ? (
                         <div
@@ -468,31 +484,31 @@ const PdfPage = React.memo(({
                             )}
                         >
                             {field.value ? (
-                                <img src={field.value} alt="Initials" className="w-full h-full object-fill pointer-events-none p-1" />
+                                <img src={field.value} alt="Initials" className="pointer-events-none h-full w-full object-contain" />
                             ) : (
                                 <span className="truncate px-1 text-[11px] font-medium text-brand">Initials</span>
                             )}
                         </div>
                     ) : field.type === 'signature' ? (
                         <div 
-                            className="w-full h-full flex items-center justify-center p-1 bg-transparent"
+                            className="flex h-full w-full items-center justify-center"
                             onClick={(e) => { 
                                 if (!canEditField(field)) return;
                                 if (!field.value) onOpenSignature(field.id);
                             }}
                         >
                             {field.value ? (
-                                <img src={field.value} alt="Signature" className="w-full h-full object-fill pointer-events-none" />
+                                <img src={field.value} alt="Signature" className="pointer-events-none h-full w-full object-contain" />
                             ) : (
                                 <div className="flex w-full h-full cursor-pointer items-center justify-center gap-1.5 overflow-hidden rounded-lg border border-dashed border-brand-300 bg-brand-50/60 px-2 text-brand">
                                     <PenTool className="h-3.5 w-3.5 shrink-0" />
-                                    <span className="truncate text-xs font-medium">Click to sign</span>
+                                    <span className="truncate text-[15px] font-medium">Sign here</span>
                                 </div>
                             )}
                         </div>
                     ) : field.type === 'drawing' ? (
                         <div className="w-full h-full pointer-events-none">
-                             <img src={field.value} alt="Drawing" className="w-full h-full object-fill" />
+                             <img src={field.value} alt="Drawing" className="h-full w-full object-contain" />
                         </div>
                     ) : (
                         <div className="w-full h-full" />
@@ -502,19 +518,19 @@ const PdfPage = React.memo(({
                     {selectedFieldId === field.id && canEditField(field) && (
                         <>
                             <div
-                                onMouseDown={(e) => startInteraction(field.id, 'resize', e, 'nw')}
+                                onPointerDown={(e) => startInteraction(field.id, 'resize', e, 'nw')}
                                 className="absolute -top-1 -left-1 h-3 w-3 bg-brand rounded-full cursor-nwse-resize border-2 border-white z-40"
                             />
                             <div
-                                onMouseDown={(e) => startInteraction(field.id, 'resize', e, 'ne')}
+                                onPointerDown={(e) => startInteraction(field.id, 'resize', e, 'ne')}
                                 className="absolute -top-1 -right-1 h-3 w-3 bg-brand rounded-full cursor-nesw-resize border-2 border-white z-40"
                             />
                             <div
-                                onMouseDown={(e) => startInteraction(field.id, 'resize', e, 'se')}
+                                onPointerDown={(e) => startInteraction(field.id, 'resize', e, 'se')}
                                 className="absolute -bottom-1 -right-1 h-3 w-3 bg-brand rounded-full cursor-nwse-resize border-2 border-white z-40"
                             />
                             <div
-                                onMouseDown={(e) => startInteraction(field.id, 'resize', e, 'sw')}
+                                onPointerDown={(e) => startInteraction(field.id, 'resize', e, 'sw')}
                                 className="absolute -bottom-1 -left-1 h-3 w-3 bg-brand rounded-full cursor-nesw-resize border-2 border-white z-40"
                             />
                         </>
@@ -530,7 +546,7 @@ const PdfPage = React.memo(({
                             onFieldRemove(field.id, e);
                         }}
                         className={cn(
-                            "absolute -top-3 -right-3 z-40 h-6 w-6 bg-danger text-white rounded-full flex items-center justify-center shadow-[0_4px_12px_-4px_rgba(29,29,39,0.45)] transition-all",
+                            "absolute -top-3 -right-3 z-40 h-6 w-6 bg-danger text-white rounded-full flex items-center justify-center transition-all",
                             selectedFieldId === field.id && canEditField(field) ? "opacity-100 scale-100" : "pointer-events-none opacity-0 scale-50"
                         )}
                     >
@@ -550,7 +566,7 @@ const Tooltip = ({ children, content }: { children: React.ReactNode, content: st
         {children}
         <div
             aria-hidden
-            className="pointer-events-none absolute left-full z-50 ml-2.5 whitespace-nowrap rounded-lg bg-night px-2.5 py-1.5 text-xs font-medium leading-4 text-white opacity-0 shadow-[0_8px_24px_-8px_rgba(11,11,13,0.5)] transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100"
+            className="pointer-events-none absolute left-full z-50 ml-2.5 whitespace-nowrap rounded-lg bg-night px-2.5 py-1.5 text-xs font-medium leading-4 text-white opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100"
         >
             {content}
         </div>
@@ -559,12 +575,12 @@ const Tooltip = ({ children, content }: { children: React.ReactNode, content: st
 
 /** The placement tools in the left rail, in order. */
 const PLACE_TOOLS: { id: Tool; label: string; hint: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { id: 'text', label: 'Text', hint: 'Click the page to add a text box', icon: TypeIcon },
-    { id: 'signature', label: 'Signature', hint: 'Click where your signature goes', icon: SignatureIcon },
-    { id: 'date', label: 'Date', hint: "Click the page to add today's date", icon: Calendar },
-    { id: 'checkbox', label: 'Checkbox', hint: 'Click the page to add a checkbox', icon: CheckSquare },
-    { id: 'initials', label: 'Initials', hint: 'Click where your initials go', icon: CaseSensitive },
-    { id: 'drawing', label: 'Draw', hint: 'Draw on the page. Each stroke is added as a drawing', icon: Pencil },
+    { id: 'text', label: 'Text', hint: 'Tap where the text goes', icon: TypeIcon },
+    { id: 'signature', label: 'Signature', hint: 'Tap where you want to sign', icon: SignatureIcon },
+    { id: 'date', label: 'Date', hint: 'Tap where the date goes', icon: Calendar },
+    { id: 'checkbox', label: 'Checkbox', hint: 'Tap where the tick goes', icon: CheckSquare },
+    { id: 'initials', label: 'Initials', hint: 'Tap where your initials go', icon: CaseSensitive },
+    { id: 'drawing', label: 'Draw', hint: 'Draw anywhere on the page', icon: Pencil },
 ];
 
 const railButton = (active: boolean) =>
@@ -585,21 +601,21 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
     const [pdf, setPdf] = useState<any>(null);
     const [numPages, setNumPages] = useState(0);
     const [fields, setFields] = useState<Field[]>(
-        (initialFields || []).map((field) => ({
+        uniqueFields(initialFields || []).map((field) => ({
             ...field,
             owner_type: field.owner_type ?? 'owner',
         }))
     );
     const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
-    const [scale, setScale] = useState(1.4);
+    const [scale, setScale] = useState(1.25);
     const [isSaving, setIsSaving] = useState(false);
     const [isDownloading, setIsDownloading] = useState(false);
     const [isAutofilling, setIsAutofilling] = useState(false);
     const [showSignatureModal, setShowSignatureModal] = useState(false);
     const [isLoaded, setIsLoaded] = useState(false);
     const [loadFailed, setLoadFailed] = useState(false);
-    const [activeTool, setActiveTool] = useState<Tool>('hand');
-    const [watermark, setWatermark] = useState<'DRAFT' | 'CONFIDENTIAL' | null>(null);
+    const [activeTool, setActiveTool] = useState<Tool>(guestToken ? 'signature' : 'hand'); // someone sent a link came here to sign
+    const [watermark, setWatermark] = useState<Watermark>(null);
     const [autoSaveState, setAutoSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
     const [lastAutoSavedAt, setLastAutoSavedAt] = useState<Date | null>(null);
     const [changeVersion, setChangeVersion] = useState(0);
@@ -629,19 +645,23 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                     httpHeaders: token ? { Authorization: `Bearer ${token}` } : undefined
                 });
                 const pdfDoc = await loadingTask.promise;
+                // Start with the whole width in view, so a phone doesn't open on a corner of the page.
+                const view = (await pdfDoc.getPage(1)).getViewport({ scale: 1 });
+                const room = (containerRef.current?.clientWidth ?? 900) - (window.innerWidth < 640 ? 28 : 120);
+                setScale(Math.max(0.4, Math.min(1.4, room / view.width)));
                 setPdf(pdfDoc);
                 setNumPages(pdfDoc.numPages);
                 setIsLoaded(true);
             } catch (error) {
                 console.error("Error loading PDF:", error);
                 setLoadFailed(true);
-                toast.error("Could not render PDF.");
+                toast.error("The PDF didn’t open.");
             }
         };
         loadPdf();
     }, [pdfUrl]);
 
-    const handleCanvasClick = (page: number, x: number, y: number, dataValue?: string) => {
+    const handleCanvasClick = (page: number, x: number, y: number, ink?: Pick<Field, 'value' | 'width' | 'height'>) => {
         if (activeTool === 'hand') {
             setSelectedFieldId(null);
             return;
@@ -653,8 +673,7 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
         if (activeTool === 'text') {
             newField = { id, type: 'text', x, y, value: '', page, ...DEFAULT_TEXT_FIELD as any };
         } else if (activeTool === 'date') {
-            const today = new Date().toISOString().split('T')[0];
-            newField = { id, type: 'date', x, y, value: today, page, ...DEFAULT_TEXT_FIELD as any };
+            newField = { id, type: 'date', x, y, value: today(), page, ...DEFAULT_TEXT_FIELD as any };
         } else if (activeTool === 'signature') {
             newField = { id, type: 'signature', x, y, value: '', page, ...DEFAULT_SIG_FIELD as any };
         } else if (activeTool === 'checkbox') {
@@ -662,7 +681,8 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
         } else if (activeTool === 'initials') {
             newField = { id, type: 'initials', x, y, value: '', page, ...DEFAULT_INITIALS as any };
         } else if (activeTool === 'drawing') {
-            newField = { id, type: 'drawing', x, y, value: dataValue || '', page, width: 400, height: 400 } as any;
+            if (!ink) return;
+            newField = { id, type: 'drawing', x, y, page, ...ink } as any;
         } else {
             return;
         }
@@ -670,6 +690,7 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
         newField.owner_type = currentActor;
         setFields([...fields, newField]);
         markDirty();
+        if (activeTool === 'drawing') return; // keep the pen in hand for the next stroke
         setSelectedFieldId(id);
         if (activeTool === 'signature' || activeTool === 'initials') setShowSignatureModal(true);
         setActiveTool('hand');
@@ -686,8 +707,8 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
         markDirty();
     }, [markDirty, canEditField]);
 
-    const handleFieldPageMove = useCallback((id: string, e: MouseEvent) => {
-        const elements = document.elementsFromPoint(e.clientX, e.clientY);
+    const handleFieldPageMove = useCallback((id: string, clientX: number, clientY: number, grabX: number, grabY: number) => {
+        const elements = document.elementsFromPoint(clientX, clientY);
         const pageContainer = elements.find(el => el.classList.contains('pdf-page-container')) as HTMLElement;
         
         if (pageContainer) {
@@ -696,8 +717,8 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
             if (!canvas) return;
             const canvasRect = canvas.getBoundingClientRect();
 
-            const x = (e.clientX - canvasRect.left) / canvasRect.width;
-            const y = (e.clientY - canvasRect.top) / canvasRect.height;
+            const x = (clientX - grabX - canvasRect.left) / canvasRect.width;
+            const y = (clientY - grabY - canvasRect.top) / canvasRect.height;
 
             setFields(prev => prev.map(f => {
                 if (f.id !== id) return f;
@@ -756,7 +777,7 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
     const handleAutofill = async () => {
         if (!pdf) return;
         setIsAutofilling(true);
-        const tid = toast.loading("AI is analyzing document context...");
+        const tid = toast.loading("Reading the document…");
         
         try {
             // 1. Extract all text from the PDF to provide context to the AI
@@ -789,25 +810,36 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                     const value = mapping[str];
 
                     if (value) {
-                        const x = item.transform[4] / viewport.width;
-                        const y = (viewport.height - item.transform[5]) / viewport.height;
+                        const kind = value === '[SIGNATURE]' ? 'signature' : value === '[DATE]' ? 'date' : 'text';
+                        const defaults = kind === 'signature' ? DEFAULT_SIG_FIELD : DEFAULT_TEXT_FIELD;
+                        const labelLeft = item.transform[4];
+                        const labelRight = labelLeft + (item.width || 0);
+                        const baseline = viewport.height - item.transform[5];
+                        // "Name:" is answered beside the label. A label under a signing line is answered above it.
+                        const above = kind !== 'text' && !/[:_]\s*$/.test(item.str);
+                        const fontSize = Math.min(14, Math.max(9, Math.round(item.height || 12)));
+                        const height = kind === 'signature' ? defaults.height! : fontSize * LINE_HEIGHT + TEXT_PADDING * 2;
+                        const left = above ? labelLeft - TEXT_PADDING : labelRight + 6;
+                        const width = Math.max(60, Math.min(defaults.width!, viewport.width - left - 16));
+                        const bottom = above ? baseline - fontSize - 6 : baseline + fontSize * 0.28 + TEXT_PADDING;
+                        const x = (left + width / 2) / viewport.width;
+                        const y = (bottom - height / 2) / viewport.height;
 
-                        const alreadyAdded = [...fields, ...newFieldsToAdd].some(f => 
-                            f.page === i && Math.abs(f.x - (x + 0.15)) < 0.12 && Math.abs(f.y - y) < 0.04
-                        );
+                        const alreadyAdded = [...fields, ...newFieldsToAdd].some((f) => f.page === i && Math.abs(f.x - x) < 0.1 && Math.abs(f.y - y) < 0.025);
 
                         if (!alreadyAdded) {
-                            const isSig = value === '[SIGNATURE]';
-                            const isDate = value === '[DATE]';
-
                             newFieldsToAdd.push({
-                                id: Math.random().toString(36).substr(2, 9),
-                                type: isSig ? 'signature' : (isDate ? 'date' : 'text'),
-                                x: Math.min(x + (isSig ? 0.05 : 0.15), 0.9),
-                                y: y - (isSig ? 0.02 : 0),
-                                value: isDate ? new Date().toISOString().split('T')[0] : (isSig ? (default_signature || '') : value),
+                                ...(defaults as any),
+                                id: Math.random().toString(36).slice(2, 11),
+                                type: kind,
+                                x,
+                                y,
+                                width,
+                                height,
+                                fontSize,
+                                value: kind === 'date' ? today() : kind === 'signature' ? default_signature || '' : value,
                                 page: i,
-                                ...(isSig ? DEFAULT_SIG_FIELD : DEFAULT_TEXT_FIELD) as any
+                                owner_type: currentActor,
                             });
                         }
                     }
@@ -816,13 +848,13 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
 
             if (newFieldsToAdd.length > 0) {
                 setFields(prev => [...prev, ...newFieldsToAdd]);
-                toast.success(`AI successfully mapped and filled ${newFieldsToAdd.length} fields!`, { id: tid });
+                toast.success(`Filled in ${newFieldsToAdd.length} ${newFieldsToAdd.length === 1 ? "field" : "fields"}. Check them before you sign.`, { id: tid });
             } else {
-                toast.info("No corresponding fields found for your persona.", { id: tid });
+                toast.info("Nothing here that Offerra knows the answer to.", { id: tid });
             }
         } catch (error) {
             console.error(error);
-            toast.error("AI intelligence service is currently unavailable.", { id: tid });
+            toast.error("That didn’t work. Try again in a moment.", { id: tid });
         } finally {
             setIsAutofilling(false);
         }
@@ -832,131 +864,12 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
         setIsSaving(true);
         const isGuestFinalSubmit = Boolean(guestToken && finalize);
         const tid = showToast
-            ? toast.loading(isGuestFinalSubmit ? "Submitting signed document..." : "Saving PDF file...")
+            ? toast.loading(isGuestFinalSubmit ? "Sending it back…" : "Saving…")
             : null;
         try {
-            const response = await api.get(pdfUrl, { responseType: 'arraybuffer' });
-            const pdfDoc = await PDFDocument.load(response.data);
-            const pdfPages = pdfDoc.getPages();
-
-            // Store loaded fonts
-            const fonts: Record<string, any> = {};
-
-            const getFont = async (name: string, bold = false, italic = false) => {
-                const fontKey = name;
-                
-                // Handle Custom Fonts
-                if (CUSTOM_FONTS_META[name]) {
-                    if (!fonts[fontKey]) {
-                        const fontBytes = await fetch(CUSTOM_FONTS_META[name]).then(res => res.arrayBuffer());
-                        fonts[fontKey] = await pdfDoc.embedFont(fontBytes);
-                    }
-                    return fonts[fontKey];
-                }
-
-                // Handle Standard Fonts
-                let standardKey = name;
-                if (name === 'Helvetica') {
-                    if (bold && italic) standardKey = StandardFonts.HelveticaBoldOblique;
-                    else if (bold) standardKey = StandardFonts.HelveticaBold;
-                    else if (italic) standardKey = StandardFonts.HelveticaOblique;
-                    else standardKey = StandardFonts.Helvetica;
-                } else if (name === 'Times-Roman') {
-                    if (bold && italic) standardKey = StandardFonts.TimesRomanBoldItalic;
-                    else if (bold) standardKey = StandardFonts.TimesRomanBold;
-                    else if (italic) standardKey = StandardFonts.TimesRomanItalic;
-                    else standardKey = StandardFonts.TimesRoman;
-                } else { // Courier
-                    if (bold && italic) standardKey = StandardFonts.CourierBoldOblique;
-                    else if (bold) standardKey = StandardFonts.CourierBold;
-                    else if (italic) standardKey = StandardFonts.CourierOblique;
-                    else standardKey = StandardFonts.Courier;
-                }
-                
-                if (!fonts[standardKey]) fonts[standardKey] = await pdfDoc.embedFont(standardKey as any);
-                return fonts[standardKey];
-            };
-
-            // Apply Watermark if enabled
-            if (watermark) {
-                pdfPages.forEach(page => {
-                    const { width: pWidth, height: pHeight } = page.getSize();
-                    const helveticaFont = fonts['Helvetica'] || pdfDoc.embedStandardFont(StandardFonts.HelveticaBold);
-                    page.drawText(watermark, {
-                        x: pWidth / 2 - 150,
-                        y: pHeight / 2 - 100,
-                        size: 80,
-                        font: helveticaFont,
-                        color: rgb(0.95, 0.95, 0.95),
-                        opacity: 0.15,
-                        rotate: degrees(45),
-                    });
-                });
-            }
-
-            for (const field of fields) {
-                if (!field.value || field.value === 'false') continue;
-                const pageNum = field.page - 1;
-                const page = pdfPages[pageNum];
-                const { height: pHeight } = page.getSize();
-                const drawX = field.x * page.getWidth();
-                const drawY = pHeight - (field.y * pHeight);
-
-                try {
-                    if (field.type === 'text' || field.type === 'date') {
-                        const font = await getFont(field.fontFamily, field.isBold, field.isItalic);
-                        const hexToRgb = (hex: string) => {
-                            const r = parseInt(hex.slice(1, 3), 16) / 255;
-                            const g = parseInt(hex.slice(3, 5), 16) / 255;
-                            const b = parseInt(hex.slice(5, 7), 16) / 255;
-                            return rgb(r, g, b);
-                        };
-                        page.drawText(field.value, {
-                            x: drawX - (field.width / 4),
-                            y: drawY - (field.height / 4),
-                            size: field.fontSize,
-                            font,
-                            color: hexToRgb(field.color || '#000000'),
-                        });
-                    } else if (field.type === 'checkbox') {
-                        const boxSize = 14;
-                        page.drawSquare({
-                            x: drawX - (boxSize / 2),
-                            y: drawY - (boxSize / 2),
-                            size: boxSize,
-                            borderColor: rgb(0.7, 0.7, 0.7),
-                            borderWidth: 1,
-                            color: rgb(0.1, 0.4, 0.8),
-                        });
-                        page.drawText('X', {
-                            x: drawX - 4,
-                            y: drawY - 4,
-                            size: 10,
-                            color: rgb(1, 1, 1),
-                        });
-                    } else if (field.type === 'signature' || field.type === 'initials' || field.type === 'drawing') {
-                        let sigImage;
-                        if (field.value.includes('image/png')) {
-                            sigImage = await pdfDoc.embedPng(field.value);
-                        } else if (field.value.includes('image/jpeg') || field.value.includes('image/jpg')) {
-                            sigImage = await pdfDoc.embedJpg(field.value);
-                        } else {
-                            sigImage = await pdfDoc.embedPng(field.value);
-                        }
-                        page.drawImage(sigImage, {
-                            x: drawX - (field.width / 2),
-                            y: drawY - (field.height / 2),
-                            width: field.width,
-                            height: field.height,
-                        });
-                    }
-                } catch (e) {
-                    console.error("Field embed error:", e);
-                }
-            }
-
-            const pdfBytes = await pdfDoc.save();
-            const base64 = Buffer.from(pdfBytes).toString('base64');
+            const { data } = await api.get(pdfUrl, { responseType: 'arraybuffer' });
+            const bytes = await stamp(data, fields, watermark);
+            const base64 = toBase64(bytes);
 
             const endpoint = guestToken ? `/sign/${guestToken}` : `/documents/${documentId}/save-signed`;
 
@@ -969,7 +882,7 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
             lastSavedFieldsRef.current = JSON.stringify(fields);
             if (showToast && tid) {
                 toast.success(
-                    isGuestFinalSubmit ? "Document submitted successfully!" : "Document saved successfully!",
+                    isGuestFinalSubmit ? "Signed and sent." : "Saved.",
                     { id: tid }
                 );
             }
@@ -978,15 +891,15 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                 setLastAutoSavedAt(new Date());
             }
             if (!guestToken && onSaved) onSaved();
-            if (isGuestFinalSubmit && onGuestSubmitted) onGuestSubmitted();
+            if (isGuestFinalSubmit) onGuestSubmitted?.(new Blob([bytes as BlobPart], { type: "application/pdf" }));
             if (closeEditor && onClose) onClose();
         } catch (error: any) {
             console.error("Save error:", error);
             if (showToast && tid) {
-                toast.error(`Saving failed: ${error.message || 'Unknown error'}`, { id: tid });
+                toast.error(error?.response ? 'It didn’t save. Try again.' : error?.message || 'It didn’t save. Try again.', { id: tid });
             } else {
                 setAutoSaveState('error');
-                toast.error("Auto-save failed.");
+                toast.error("That change didn’t save. Check your connection.");
             }
         } finally {
             setIsSaving(false);
@@ -1017,133 +930,23 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
 
     const downloadDocument = async () => {
         setIsDownloading(true);
-        const tid = toast.loading("Preparing download...");
+        const tid = toast.loading("Getting it ready…");
         try {
-            const response = await api.get(pdfUrl, { responseType: 'arraybuffer' });
-            const pdfDoc = await PDFDocument.load(response.data);
-            const pdfPages = pdfDoc.getPages();
-
-            const fonts: Record<string, any> = {};
-            const getFont = async (name: string, bold = false, italic = false) => {
-                const fontKey = name;
-                if (CUSTOM_FONTS_META[name]) {
-                    if (!fonts[fontKey]) {
-                        const fontBytes = await fetch(CUSTOM_FONTS_META[name]).then(res => res.arrayBuffer());
-                        fonts[fontKey] = await pdfDoc.embedFont(fontBytes);
-                    }
-                    return fonts[fontKey];
-                }
-                let standardKey = name;
-                if (name === 'Helvetica') {
-                    if (bold && italic) standardKey = StandardFonts.HelveticaBoldOblique;
-                    else if (bold) standardKey = StandardFonts.HelveticaBold;
-                    else if (italic) standardKey = StandardFonts.HelveticaOblique;
-                    else standardKey = StandardFonts.Helvetica;
-                } else if (name === 'Times-Roman') {
-                    if (bold && italic) standardKey = StandardFonts.TimesRomanBoldItalic;
-                    else if (bold) standardKey = StandardFonts.TimesRomanBold;
-                    else if (italic) standardKey = StandardFonts.TimesRomanItalic;
-                    else standardKey = StandardFonts.TimesRoman;
-                } else {
-                    if (bold && italic) standardKey = StandardFonts.CourierBoldOblique;
-                    else if (bold) standardKey = StandardFonts.CourierBold;
-                    else if (italic) standardKey = StandardFonts.CourierOblique;
-                    else standardKey = StandardFonts.Courier;
-                }
-                if (!fonts[standardKey]) fonts[standardKey] = await pdfDoc.embedFont(standardKey as any);
-                return fonts[standardKey];
-            };
-
-            if (watermark) {
-                pdfPages.forEach(page => {
-                    const { width: pWidth, height: pHeight } = page.getSize();
-                    const helveticaFont = fonts['Helvetica'] || pdfDoc.embedStandardFont(StandardFonts.HelveticaBold);
-                    page.drawText(watermark, {
-                        x: pWidth / 2 - 150,
-                        y: pHeight / 2 - 100,
-                        size: 80,
-                        font: helveticaFont,
-                        color: rgb(0.95, 0.95, 0.95),
-                        opacity: 0.15,
-                        rotate: degrees(45),
-                    });
-                });
-            }
-
-            for (const field of fields) {
-                if (!field.value || field.value === 'false') continue;
-                const pageNum = field.page - 1;
-                const page = pdfPages[pageNum];
-                const { height: pHeight } = page.getSize();
-                const drawX = field.x * page.getWidth();
-                const drawY = pHeight - (field.y * pHeight);
-                try {
-                    if (field.type === 'text' || field.type === 'date') {
-                        const font = await getFont(field.fontFamily, field.isBold, field.isItalic);
-                        const hexToRgb = (hex: string) => {
-                            const r = parseInt(hex.slice(1, 3), 16) / 255;
-                            const g = parseInt(hex.slice(3, 5), 16) / 255;
-                            const b = parseInt(hex.slice(5, 7), 16) / 255;
-                            return rgb(r, g, b);
-                        };
-                        page.drawText(field.value, {
-                            x: drawX - (field.width / 4),
-                            y: drawY - (field.height / 4),
-                            size: field.fontSize,
-                            font,
-                            color: hexToRgb(field.color || '#000000'),
-                        });
-                    } else if (field.type === 'checkbox') {
-                        const boxSize = 14;
-                        page.drawSquare({
-                            x: drawX - (boxSize / 2),
-                            y: drawY - (boxSize / 2),
-                            size: boxSize,
-                            borderColor: rgb(0.7, 0.7, 0.7),
-                            borderWidth: 1,
-                            color: rgb(0.1, 0.4, 0.8),
-                        });
-                        page.drawText('X', {
-                            x: drawX - 4,
-                            y: drawY - 4,
-                            size: 10,
-                            color: rgb(1, 1, 1),
-                        });
-                    } else if (field.type === 'signature' || field.type === 'initials' || field.type === 'drawing') {
-                        const sigImage = field.value.includes('image/jpeg') || field.value.includes('image/jpg')
-                            ? await pdfDoc.embedJpg(field.value)
-                            : await pdfDoc.embedPng(field.value);
-                        page.drawImage(sigImage, {
-                            x: drawX - (field.width / 2),
-                            y: drawY - (field.height / 2),
-                            width: field.width,
-                            height: field.height,
-                        });
-                    }
-                } catch (e) {
-                    console.error("Field embed error:", e);
-                }
-            }
-
-            const pdfBytes = await pdfDoc.save();
-            const byteArray = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
-            const arrayBuffer = byteArray.buffer.slice(
-                byteArray.byteOffset,
-                byteArray.byteOffset + byteArray.byteLength
-            ) as ArrayBuffer;
-            const blob = new Blob([arrayBuffer], { type: "application/pdf" });
+            const { data } = await api.get(pdfUrl, { responseType: 'arraybuffer' });
+            const bytes = await stamp(data, fields, watermark);
+            const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement("a");
             anchor.href = url;
-            anchor.download = `signed-document-${documentId || "doc"}.pdf`;
+            anchor.download = `${(title || "document").replace(/\.pdf$/i, "")}.pdf`;
             document.body.appendChild(anchor);
             anchor.click();
             anchor.remove();
             URL.revokeObjectURL(url);
-            toast.success("Download started.", { id: tid });
+            toast.success("Downloaded.", { id: tid });
         } catch (error: any) {
             console.error("Download error:", error);
-            toast.error(`Download failed: ${error.message || 'Unknown error'}`, { id: tid });
+            toast.error(error?.response ? 'The download didn’t work. Try again.' : error?.message || 'The download didn’t work. Try again.', { id: tid });
         } finally {
             setIsDownloading(false);
         }
@@ -1244,10 +1047,13 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                             size="sm"
                             variant="primary"
                             icon={Send}
-                            onClick={() => saveDocument(true, false, true)}
+                            onClick={() => {
+                                if (!fields.some((f) => canEditField(f) && f.type === "signature" && f.value)) return toast.error("Add your signature first. It’s the third tool on the left.");
+                                saveDocument(true, false, true);
+                            }}
                             loading={isSaving}
                         >
-                            Submit
+                            Sign and send
                         </Button>
                     )}
                 </div>
@@ -1305,23 +1111,11 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                             </button>
                         </Tooltip>
 
-                        <span aria-hidden className="my-1.5 h-px w-8 bg-line" />
-
-                        <Tooltip content="Zoom in">
-                            <button type="button" onClick={() => setScale(s => Math.min(s + 0.1, 3))} aria-label="Zoom in" className={railButton(false)}>
-                                <ZoomIn className="h-[18px] w-[18px]" />
-                            </button>
-                        </Tooltip>
-                        <Tooltip content="Zoom out">
-                            <button type="button" onClick={() => setScale(s => Math.max(s - 0.1, 0.5))} aria-label="Zoom out" className={railButton(false)}>
-                                <ZoomOut className="h-[18px] w-[18px]" />
-                            </button>
-                        </Tooltip>
                     </div>
                 </nav>
 
                 <div className="relative min-w-0 flex-1">
-                    <div className="absolute inset-0 overflow-auto scroll-smooth bg-soft px-6 pb-28 pt-10 sm:px-14 custom-scrollbar" ref={containerRef}>
+                    <div className="absolute inset-0 overflow-auto scroll-smooth bg-soft px-3 pb-28 pt-16 sm:px-14 custom-scrollbar" ref={containerRef}>
                         <div className="flex flex-col items-center min-w-max">
                             {Array.from({ length: numPages }, (_, i) => i + 1).map(pageNum => (
                                 <PdfPage
@@ -1383,7 +1177,7 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                             <div
                                 role="toolbar"
                                 aria-label="Text formatting"
-                                className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl bg-night p-1.5 shadow-[0_8px_24px_-8px_rgba(11,11,13,0.5)]"
+                                className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl bg-night p-1.5"
                             >
                                 <label className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg pl-2 pr-1 text-white/60 transition-colors hover:bg-white/10">
                                     <TypeIcon className="h-3.5 w-3.5" />
@@ -1425,27 +1219,14 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                                 <label className="flex h-8 shrink-0 cursor-pointer items-center rounded-lg px-2 transition-colors hover:bg-white/10">
                                     <span className="sr-only">Font</span>
                                     <select
-                                        value={selectedField.fontFamily}
+                                        value={FACES[selectedField.fontFamily] ? selectedField.fontFamily : 'Helvetica'}
                                         onChange={(e) => updateField(selectedField.id, { fontFamily: e.target.value })}
                                         className="max-w-[150px] cursor-pointer bg-transparent text-[13px] font-medium text-white outline-none"
                                     >
-                                        <optgroup label="Standard" className="bg-night text-white/60">
-                                            <option value="Helvetica" className="text-white">Helvetica (Sans)</option>
-                                            <option value="Times-Roman" className="text-white">Times New Roman (Serif)</option>
-                                            <option value="Courier" className="text-white">Courier (Mono)</option>
-                                        </optgroup>
-                                        {Object.entries(
-                                            ADDITIONAL_FONTS.reduce((acc, font) => {
-                                                if (!acc[font.category]) acc[font.category] = [];
-                                                acc[font.category].push(font);
-                                                return acc;
-                                            }, {} as Record<string, FontConfig[]>)
-                                        ).map(([category, categoryFonts]) => (
-                                            <optgroup key={category} label={category} className="bg-night text-white/60">
-                                                {categoryFonts.map(f => (
-                                                    <option key={f.id} value={f.id} className="text-white">{f.name}</option>
-                                                ))}
-                                            </optgroup>
+                                        {Object.entries(FACES).map(([id, face]) => (
+                                            <option key={id} value={id} className="bg-night text-white">
+                                                {face.label}
+                                            </option>
                                         ))}
                                     </select>
                                 </label>
@@ -1468,14 +1249,14 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                         {activePlaceTool && (
                             <div
                                 role="status"
-                                className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-line bg-white py-1 pl-3.5 pr-1 text-[13px] leading-[18px] text-ink-2 shadow-[0_8px_24px_-12px_rgba(29,29,39,0.3)]"
+                                className="pointer-events-auto flex max-w-full items-center gap-2 rounded-xl border border-line-strong bg-white py-1 pl-3.5 pr-1 text-[15px] leading-[22px] text-ink-2"
                             >
                                 <activePlaceTool.icon className="h-3.5 w-3.5 shrink-0 text-brand" />
                                 <span className="truncate">{activePlaceTool.hint}</span>
                                 <button
                                     type="button"
                                     onClick={() => setActiveTool('hand')}
-                                    className="shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium text-ink-3 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
+                                    className="shrink-0 rounded-lg px-2.5 py-1.5 text-[15px] font-medium text-ink-3 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
                                 >
                                     Cancel
                                 </button>
@@ -1484,7 +1265,7 @@ export default function PdfEditor({ documentId, pdfUrl, initialFields = [], onSa
                     </div>
 
                     {/* Floating: zoom and page count */}
-                    <div className={cn("absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-night p-1.5 shadow-[0_8px_24px_-8px_rgba(11,11,13,0.5)]", !isLoaded && "hidden")}>
+                    <div className={cn("absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-night p-1.5", !isLoaded && "hidden")}>
                         <button type="button" onClick={() => setScale(s => Math.max(0.2, s - 0.2))} aria-label="Zoom out" title="Zoom out" className={darkButton}>
                             <ZoomOut className="h-4 w-4" />
                         </button>

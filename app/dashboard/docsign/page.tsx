@@ -232,18 +232,14 @@ export default function DocSignPage() {
             return;
         }
 
-        const hasSignedCopy = !!fresh.signed_path;
-        const pdfType = hasSignedCopy ? "signed" : "original";
-        const url = `${process.env.NEXT_PUBLIC_API_URL}/documents/${fresh.id}/download?type=${pdfType}`;
-
-        const rawFields = fresh.metadata?.fields || [];
-        const overlayFields = hasSignedCopy
-            ? rawFields.filter((f: { owner_type?: string }) => (f?.owner_type ?? "owner") !== "guest")
-            : rawFields;
+        // Fields go on the original each time, so moving or removing one leaves nothing behind. Documents
+        // from before fields were kept only exist as a finished PDF.
+        const saved = fresh.metadata?.fields || [];
+        const url = `${process.env.NEXT_PUBLIC_API_URL}/documents/${fresh.id}/download?type=${fresh.signed_path && !saved.length ? "signed" : "original"}`;
 
         setEditingDocId(fresh.id);
         setEditingDocUrl(url);
-        setEditingFields(overlayFields);
+        setEditingFields(saved);
     };
 
     const handleShareAnonymous = async (doc: Document) => {

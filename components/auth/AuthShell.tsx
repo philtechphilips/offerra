@@ -7,6 +7,7 @@ import { Logo } from "@/components/dashboard/Sidebar";
 import { Button, inputClass } from "@/components/dashboard/ui";
 import { cn } from "@/app/lib/utils";
 import { CompanyTile } from "@/components/landing/bits";
+import { ScriptName } from "@/components/ScriptName";
 
 /**
  * Login, sign up and password pages. The form sits on the left; on wide screens the four steps from
@@ -56,7 +57,7 @@ export function AuthShell({ children, headline, signature = "Your name here" }: 
                                 <div className="mt-auto [container-type:inline-size]">
                                     {/* Long names sign a little smaller, so nothing is cut off. */}
                                     <p style={{ fontSize: `min(60px, calc(100cqw / ${Math.max(6, signature.length) * 0.335}))` }} className={cn("whitespace-nowrap pt-2 font-signature leading-[1.1]", signature === "Your name here" ? "text-brand-300" : "text-brand")}>
-                                        {signature}
+                                        <ScriptName>{signature}</ScriptName>
                                     </p>
                                     <p className="border-t border-line-strong pt-2.5 text-[15px] text-ink-3">Signed by you</p>
                                 </div>

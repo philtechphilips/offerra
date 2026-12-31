@@ -2,12 +2,15 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import SignaturePad from "signature_pad";
-import { X, RotateCcw, Check, PenTool, Upload, Image as ImageIcon, Trash2 } from "lucide-react";
+import { CaseSensitive, X, RotateCcw, Check, PenTool, Upload, Image as ImageIcon, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import api from "@/app/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/app/lib/utils";
-import { Button, EmptyState, Segmented } from "@/components/dashboard/ui";
+import { Button, EmptyState, Segmented, inputClass } from "@/components/dashboard/ui";
+import { writeSignature } from "@/app/lib/script";
+import { ScriptName } from "@/components/ScriptName";
+import { tidySignature } from "./stamp";
 
 interface SignatureModalProps {
     isOpen: boolean;
@@ -29,7 +32,7 @@ interface SavedSignature {
     type: string;
 }
 
-type SignatureTab = 'draw' | 'upload' | 'gallery';
+type SignatureTab = 'draw' | 'type' | 'upload' | 'gallery';
 
 const tabFade = {
     initial: { opacity: 0, y: 4 },
@@ -47,6 +50,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
     const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [previewImage, setPreviewImage] = useState<string | null>(null);
+    const [typed, setTyped] = useState('');
 
     // Fetch saved signatures
     useEffect(() => {
@@ -66,10 +70,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
     const fetchSignatures = async () => {
         try {
             const res = await api.get('/signatures');
-            setSavedSignatures(res.data);
-            if (res.data.length > 0 && activeTab === 'draw') {
-                // Keep it on draw, but could switch to gallery
-            }
+            setSavedSignatures(Array.isArray(res.data) ? res.data : (res.data?.data ?? []));
         } catch (error) {
             console.error(error);
         }
@@ -87,7 +88,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
 
                 const pad = new SignaturePad(canvas, {
                     backgroundColor: 'rgba(255, 255, 255, 0)',
-                    penColor: 'rgb(0, 0, 0)'
+                    penColor: 'rgb(14, 26, 60)'
                 });
 
                 pad.addEventListener("endStroke", () => setIsEmpty(pad.isEmpty()));
@@ -125,38 +126,26 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
     };
 
     const handleFinalSave = async () => {
-        let finalDataUrl = "";
-
-        if (activeTab === 'draw' && signaturePadRef.current) {
-            finalDataUrl = signaturePadRef.current.toDataURL("image/png");
-        } else if (activeTab === 'upload' && previewImage) {
-            finalDataUrl = previewImage;
-        } else if (activeTab === 'gallery' && previewImage) {
-            finalDataUrl = previewImage;
-        }
-
-        if (!finalDataUrl) return;
+        const drawn = activeTab === 'draw' ? signaturePadRef.current?.toDataURL("image/png") : null;
+        const source = drawn ?? (activeTab === 'type' ? null : previewImage);
+        if (!source && !(activeTab === 'type' && typed.trim())) return;
 
         setIsLoading(true);
+        let image: string;
         try {
-            // Save to backend for reuse if it's new
-            if (activeTab !== 'gallery' && !guest) {
-                await api.post('/signatures', {
-                    signature_data: finalDataUrl,
-                    type: activeTab === 'draw' ? 'drawn' : 'uploaded'
-                });
-            }
-
-            onSave(finalDataUrl);
-            onClose();
-        } catch (error) {
-            toast.error("Failed to save signature to gallery.");
-            // Still proceed to use it in the document
-            onSave(finalDataUrl);
-            onClose();
-        } finally {
+            image = await tidySignature(source ?? (await writeSignature(typed.trim())));
+        } catch {
+            toast.error("That image didn’t open. Try a PNG or JPG.");
             setIsLoading(false);
+            return;
         }
+        // Keep it for next time. The document can still be signed if that fails.
+        if (activeTab !== 'gallery' && !guest) {
+            api.post('/signatures', { signature_data: image, type: activeTab === 'upload' ? 'uploaded' : 'drawn' }).catch(() => toast.error("Your signature is on the document, but it wasn’t saved for next time."));
+        }
+        setIsLoading(false);
+        onSave(image);
+        onClose();
     };
 
     const deleteSavedSignature = async (id: string, e: React.MouseEvent) => {
@@ -169,7 +158,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                 setIsEmpty(true);
             }
         } catch (error) {
-            toast.error("Delete failed.");
+            toast.error("That didn’t delete. Try again.");
         }
     };
 
@@ -178,7 +167,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
             <Icon className="h-3.5 w-3.5" />
             {text}
             {!!count && count > 0 && (
-                <span className="rounded-full bg-brand-50 px-1.5 text-xs font-medium leading-4 text-brand-deep">{count}</span>
+                <span className="text-ink-4">{count}</span>
             )}
         </span>
     );
@@ -191,7 +180,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="absolute inset-0 bg-ink/40 backdrop-blur-sm"
+                        className="absolute inset-0 bg-night/45"
                         onClick={onClose}
                     />
 
@@ -203,19 +192,16 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.97, y: 12 }}
                         transition={{ duration: 0.18 }}
-                        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-y-auto rounded-2xl border border-line bg-white"
+                        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-y-auto rounded-[26px] bg-white"
                     >
                         {/* Header & tabs */}
                         <div className="flex items-start gap-3.5 px-6 pt-6">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand">
-                                <PenTool className="h-5 w-5" />
-                            </span>
                             <div className="min-w-0 flex-1 pt-0.5">
-                                <h2 id="signature-modal-title" className="text-base font-semibold leading-[22px] text-ink">
+                                <h2 id="signature-modal-title" className="font-display text-[24px] font-medium leading-[30px] tracking-[-0.025em] text-ink">
                                     {title}
                                 </h2>
-                                <p className="mt-0.5 text-sm leading-5 text-ink-3">
-                                    {guest ? "Draw it or upload an image." : <>Draw it, upload an image, or pick one you&apos;ve saved.</>}
+                                <p className="mt-1 text-base leading-6 text-ink-3">
+                                    {guest ? "Draw it, type it or upload an image." : "Draw it, type it, upload an image, or use one you’ve saved."}
                                 </p>
                             </div>
                             <button
@@ -234,10 +220,11 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                                 value={activeTab}
                                 onChange={(tab) => {
                                     setActiveTab(tab);
-                                    setIsEmpty(tab === 'gallery' ? !previewImage : true);
+                                    setIsEmpty(tab === 'type' ? !typed.trim() : tab === 'draw' ? true : !previewImage);
                                 }}
                                 options={[
                                     { value: 'draw', label: tabLabel(PenTool, 'Draw') },
+                                    { value: 'type', label: tabLabel(CaseSensitive, 'Type') },
                                     { value: 'upload', label: tabLabel(Upload, 'Upload') },
                                     ...(guest ? [] : [{ value: 'gallery' as const, label: tabLabel(ImageIcon, 'Saved', savedSignatures.length) }]),
                                 ]}
@@ -266,6 +253,26 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                                     >
                                         <RotateCcw className="h-3.5 w-3.5" /> Clear
                                     </button>
+                                </motion.div>
+                            )}
+
+                            {activeTab === 'type' && (
+                                <motion.div key="type" {...tabFade} className="space-y-3">
+                                    <input
+                                        autoFocus
+                                        value={typed}
+                                        maxLength={60}
+                                        onChange={(e) => {
+                                            setTyped(e.target.value);
+                                            setIsEmpty(!e.target.value.trim());
+                                        }}
+                                        aria-label="Your name"
+                                        placeholder="Your name"
+                                        className={inputClass}
+                                    />
+                                    <div className="flex h-[166px] items-center justify-center overflow-hidden rounded-xl bg-soft px-6">
+                                        <p className={cn("whitespace-nowrap font-signature text-[68px] leading-[1.3]", typed.trim() ? "text-ink" : "text-line-strong")}><ScriptName>{typed.trim() || "Your name"}</ScriptName></p>
+                                    </div>
                                 </motion.div>
                             )}
 

@@ -1,12 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import * as pdfjs from "pdfjs-dist";
-import type { PDFDocumentProxy } from "pdfjs-dist";
 import { FileWarning, Loader2 } from "lucide-react";
-
-const PDFJS_VERSION = "5.6.205";
-pdfjs.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VERSION}/build/pdf.worker.min.mjs`;
+import { pdfjs, type PDFDocumentProxy } from "./pdf";
 
 function authHeader() {
     try {
@@ -99,7 +95,7 @@ export default function PdfPreview({
 
     return (
         <div ref={wrapRef} className="relative w-full">
-            <canvas ref={canvasRef} className={state === "ready" ? "block rounded-lg bg-white shadow-[0_1px_2px_rgba(29,29,39,0.06)]" : "hidden"} />
+            <canvas ref={canvasRef} className={state === "ready" ? "block rounded-lg bg-white" : "hidden"} />
             {state === "loading" && (
                 <div className="flex aspect-[1/1.3] w-full items-center justify-center rounded-lg border border-line bg-white">
                     <Loader2 className="h-5 w-5 animate-spin text-ink-4" />
@@ -108,7 +104,7 @@ export default function PdfPreview({
             {state === "error" && (
                 <div className="flex aspect-[1/1.3] w-full flex-col items-center justify-center gap-2 rounded-lg border border-line bg-white px-6 text-center">
                     <FileWarning className="h-5 w-5 text-ink-4" />
-                    <p className="text-[13px] text-ink-3">Couldn&apos;t show a preview. You can still open it to sign.</p>
+                    <p className="text-[15px] leading-[22px] text-ink-3">No preview for this one. You can still open it.</p>
                 </div>
             )}
         </div>
