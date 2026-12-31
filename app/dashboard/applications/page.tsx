@@ -14,7 +14,7 @@ import { useJobStore, type JobApplication } from "@/app/store/jobStore";
 import KanbanBoard from "@/components/dashboard/KanbanBoard";
 import { JobForm, STAGES } from "@/components/dashboard/JobForm";
 import { ConfirmDialog } from "@/components/dashboard/Modal";
-import { Button, CompanyMark, EmptyState, PageHead, Segmented, StageChip, inputClass, stageLabel } from "@/components/dashboard/ui";
+import { Button, CompanyMark, EmptyState, PageHead, Segmented, Select, StageChip, inputClass, stageLabel } from "@/components/dashboard/ui";
 
 type Status = JobApplication["status"];
 const SORTS = { recent: "Newest first", match: "Best match first", next: "Soonest reminder first", company: "Company, A to Z" } as const;
@@ -177,13 +177,13 @@ function Jobs() {
                         )}
                         <label className="lg:ml-auto">
                             <span className="sr-only">Sort jobs</span>
-                            <select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)} className="h-[46px] w-full rounded-xl border border-line-strong bg-white px-3 text-[15px] text-ink outline-none hover:border-brand-300 focus:border-brand focus:ring-4 focus:ring-brand/10 lg:w-auto">
+                            <Select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>
                                 {Object.entries(SORTS).map(([key, label]) => (
                                     <option key={key} value={key}>
                                         {label}
                                     </option>
                                 ))}
-                            </select>
+                            </Select>
                         </label>
                     </div>
 

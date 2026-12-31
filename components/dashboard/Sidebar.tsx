@@ -92,7 +92,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
 
     const counts = { total: stats?.total ?? 0, interview: stats?.by_status?.interview ?? 0 };
 
-    const isActive = (href: string) => (href === "/dashboard" ? pathname === href : pathname?.startsWith(href));
+    const isActive = (href: string) => {
+        if (href === "/dashboard") return pathname === href;
+        if (href === "/dashboard/profile" && pathname?.startsWith("/dashboard/cv/")) return true; // the CV editor lives under CVs
+        return pathname?.startsWith(href);
+    };
 
     const renderItem = (item: NavItem) => {
         const active = isActive(item.href);

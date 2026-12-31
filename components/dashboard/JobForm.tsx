@@ -7,7 +7,7 @@ import api from "@/app/lib/api";
 import { errorMessage } from "@/app/lib/errors";
 import { cn } from "@/app/lib/utils";
 import type { JobApplication } from "@/app/store/jobStore";
-import { Button, FormField, inputClass, stageLabel, textareaClass } from "@/components/dashboard/ui";
+import { Button, FormField, Select, inputClass, stageLabel, textareaClass } from "@/components/dashboard/ui";
 import { Modal } from "@/components/dashboard/Modal";
 import { plainDescription } from "@/components/dashboard/pickers";
 
@@ -133,20 +133,20 @@ export function JobForm({ open, job, status = "tracking", onClose, onSaved }: { 
                                 <input value={form.salary} onChange={(e) => set("salary", e.target.value)} placeholder="₦900k a month" className={inputClass} />
                             </FormField>
                             <FormField label="Type">
-                                <select value={form.type} onChange={(e) => set("type", e.target.value)} className={inputClass}>
+                                <Select value={form.type} onChange={(e) => set("type", e.target.value)}>
                                     {[...new Set(["Full-time", "Part-time", "Contract", "Freelance", "Internship", form.type])].map((t) => (
                                         <option key={t}>{t}</option>
                                     ))}
-                                </select>
+                                </Select>
                             </FormField>
                             <FormField label="Stage">
-                                <select value={form.status} onChange={(e) => set("status", e.target.value as Form["status"])} className={inputClass}>
+                                <Select value={form.status} onChange={(e) => set("status", e.target.value as Form["status"])}>
                                     {STAGES.map((s) => (
                                         <option key={s} value={s}>
                                             {stageLabel[s]}
                                         </option>
                                     ))}
-                                </select>
+                                </Select>
                             </FormField>
                         </div>
                         <label className="flex cursor-pointer items-center gap-3 text-base text-ink">

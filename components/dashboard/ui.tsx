@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { forwardRef } from "react";
-import type { ButtonHTMLAttributes, ComponentType, ReactNode } from "react";
-import { Loader2 } from "lucide-react";
+import type { ButtonHTMLAttributes, ComponentType, ReactNode, SelectHTMLAttributes } from "react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 
 /* Shared building blocks for the dashboard, matching the Offerra Figma file. */
@@ -301,6 +301,18 @@ export function EmptyState({
 
 export const inputClass =
     "h-[46px] w-full rounded-xl border border-line-strong bg-white px-3.5 text-[15px] text-ink placeholder:text-ink-4 outline-none transition-colors hover:border-brand-300 focus:border-brand focus:ring-4 focus:ring-brand/10 disabled:bg-soft disabled:text-ink-3";
+
+/** The browser's own menu, with a chevron that lines up with every other field. */
+export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+    return (
+        <span className={cn("relative block", className)}>
+            <select {...props} className={cn(inputClass, "cursor-pointer appearance-none pr-11")}>
+                {children}
+            </select>
+            <ChevronDown aria-hidden className="pointer-events-none absolute right-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-4" />
+        </span>
+    );
+}
 
 export const textareaClass =
     "w-full resize-none rounded-xl border border-line-strong bg-white p-4 text-[15px] leading-6 text-ink placeholder:text-ink-4 outline-none transition-colors hover:border-brand-300 focus:border-brand focus:ring-4 focus:ring-brand/10";

@@ -226,7 +226,7 @@ function Editor({ record }: { record: CvRecord }) {
 
                     <Section title="Anything else" action={<Add onClick={() => add("custom_sections", { title: "", content: "" })}>Add a section</Add>}>
                         {cv.custom_sections.map((section, i) => (
-                            <div key={i} className="space-y-4 border-t border-line pt-5 first:border-0 first:pt-0">
+                            <div key={i} className={cn("space-y-4", i > 0 && "border-t border-line pt-5")}>
                                 <div className="flex items-end gap-2">
                                     <div className="flex-1">
                                         <Text label="Heading" value={section.title} onChange={(v) => patch("custom_sections", i, { title: v })} />
@@ -292,7 +292,7 @@ function Add({ onClick, children }: { onClick: () => void; children: React.React
 
 function Item({ name, index, count, onMove, onRemove, children }: { name: string; index: number; count: number; onMove: (by: number) => void; onRemove: () => void; children: React.ReactNode }) {
     return (
-        <div className="space-y-5 border-t border-line pt-5 first-of-type:border-0 first-of-type:pt-0">
+        <div className={cn("space-y-5", index > 0 && "border-t border-line pt-5")}>
             <div className="flex items-center justify-between gap-3">
                 <h3 className="truncate text-base font-medium text-ink">{name}</h3>
                 <div className="flex">
