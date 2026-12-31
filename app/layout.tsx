@@ -111,7 +111,20 @@ export default function RootLayout({
         <noscript>
           <style>{`[data-reveal],[data-reveal-group]>*{opacity:1!important;transform:none!important}`}</style>
         </noscript>
-        <Toaster richColors position="top-right" />
+        {/* Bottom right, clear of the buttons that live along the top. */}
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            classNames: {
+              toast: "!rounded-2xl !border-0 !bg-night !px-5 !py-4 !font-sans !text-white !shadow-none",
+              title: "!text-[15px] !font-medium !leading-[22px]",
+              description: "!text-[15px] !leading-[22px] !text-white/75",
+              success: "[&_[data-icon]]:!text-[#7BE0A3]",
+              error: "[&_[data-icon]]:!text-[#FF9B7A]",
+              actionButton: "!h-8 !rounded-lg !bg-white/15 !px-3 !text-[15px] !font-medium !text-white",
+            },
+          }}
+        />
         <ScrollReveal />
         <MotionPreferences>{children}</MotionPreferences>
       </body>
