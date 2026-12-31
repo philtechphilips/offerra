@@ -26,7 +26,7 @@ export function PaginationControls({
 
     return (
         <nav aria-label="Pagination" className={`flex items-center justify-between border-t border-line bg-white px-5 py-3.5 ${className}`}>
-            <p className="text-[13px] leading-[18px] text-ink-3">{getPaginationLabel(meta, itemLabel)}</p>
+            <p className="text-sm leading-5 text-ink-3">{getPaginationLabel(meta, itemLabel)}</p>
             <div className="flex items-center gap-2">
                 <button
                     type="button"

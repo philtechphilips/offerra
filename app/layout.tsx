@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Outfit } from "next/font/google";
+import "./fonts.css";
 import "./globals.css";
 import "./motion.css";
 
@@ -7,31 +7,15 @@ export const viewport: Viewport = {
   themeColor: "#2350F0",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
 };
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
-  metadataBase: new URL("https://offerra.ai"),
+  metadataBase: new URL("https://offerra.click"),
   title: {
-    default: "Offerra | Intelligent AI Job Tracking & Career Assistant",
+    default: "Offerra | From first click to signed offer",
     template: "%s | Offerra"
   },
-  description: "The silent career assistant for modern professionals. Track your job applications automatically, optimize your resume with AI, and master interviews with our intelligent companion.",
+  description: "Offerra saves every job you look at, tailors your CV for each role and gets you ready for the interview. Free during beta.",
   keywords: ["job tracking", "AI career assistant", "resume optimizer", "interview coach", "automated job applications", "career management", "Offerra"],
   authors: [{ name: "Offerra AI" }],
   creator: "Offerra AI",
@@ -44,10 +28,10 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_US",
-    url: "https://offerra.ai",
+    url: "https://offerra.click",
     siteName: "Offerra",
-    title: "Offerra | AI-Powered Job Tracking & Career Success",
-    description: "Automate your job search and land your dream role. Offerra intelligently tracks your applications, refactors your resume, and coaches you for interviews.",
+    title: "Offerra | From first click to signed offer",
+    description: "Save jobs in one click, fit your CV to each role and walk into the interview prepared.",
     images: [
       {
         url: "/og-image.png",
@@ -59,8 +43,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Offerra | AI-Powered Job Tracking",
-    description: "Track your job applications and land your dream role with our AI-powered assistant.",
+    title: "Offerra | From first click to signed offer",
+    description: "Save jobs in one click, fit your CV to each role and walk into the interview prepared.",
     images: ["/og-image.png"],
     creator: "@offerra_ai",
   },
@@ -81,10 +65,9 @@ export const metadata: Metadata = {
   },
   verification: {
     google: "wcbzgVdh-7GAVTelACLLebn8a8ep9QlXsv4usGEgSOU",
-    yandex: "yandex-verification-placeholder",
   },
   alternates: {
-    canonical: "/",
+    canonical: "./",
   },
 };
 
@@ -97,7 +80,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" className={`${geistSans.variable} ${outfit.variable} ${geistMono.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth">
+      <head>
+        <link rel="preload" href="/fonts/rethink-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       <body
         className="antialiased font-sans"
         suppressHydrationWarning
@@ -109,18 +96,13 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "SoftwareApplication",
               "name": "Offerra",
-              "operatingSystem": "Web, Windows, macOS, Linux",
+              "operatingSystem": "Web",
               "applicationCategory": "BusinessApplication",
-              "description": "AI-powered job tracking and career progression platform.",
+              "description": "Save jobs, fit your CV to each role and prepare for interviews in one place.",
               "offers": {
                 "@type": "Offer",
                 "price": "0",
                 "priceCurrency": "USD"
-              },
-              "aggregateRating": {
-                "@type": "AggregateRating",
-                "ratingValue": "4.9",
-                "ratingCount": "1250"
               }
             })
           }}

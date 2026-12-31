@@ -1,126 +1,81 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { motion } from "framer-motion";
-import { CheckCircle2 } from "lucide-react";
-import { AuthHeading, AuthResult, AuthShell, PasswordField, SubmitButton } from "@/components/auth/AuthShell";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import api from "@/app/lib/api";
-import { toast } from "sonner";
+import { errorMessage } from "@/app/lib/errors";
+import { Button } from "@/components/dashboard/ui";
+import { AuthHeading, AuthResult, AuthShell, FormError, PasswordField, SubmitButton } from "@/components/auth/AuthShell";
 
-function ResetPasswordForm() {
+const wide = "h-[54px] w-full rounded-[14px]";
+
+function ResetForm() {
+    const params = useSearchParams();
+    const token = params.get("token");
+    const email = params.get("email");
     const [password, setPassword] = useState("");
-    const [passwordConfirmation, setPasswordConfirmation] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
-    const router = useRouter();
-    const searchParams = useSearchParams();
+    const [busy, setBusy] = useState(false);
+    const [done, setDone] = useState(false);
+    const [error, setError] = useState("");
 
-    const token = searchParams.get("token");
-    const email = searchParams.get("email");
-
-    useEffect(() => {
-        if (!token || !email) {
-            toast.error("Invalid reset link. Redirecting back to forgot password page.");
-            router.push("/forgot-password");
-        }
-    }, [token, email, router]);
-
-    const handleReset = async (e: React.FormEvent) => {
-        e.preventDefault();
-
-        if (password !== passwordConfirmation) {
-            toast.error("Passwords do not match.");
-            return;
-        }
-
-        setIsLoading(true);
-
-        try {
-            await api.post("/reset-password", {
-                token,
-                email,
-                password,
-                password_confirmation: passwordConfirmation
-            });
-
-            setIsSuccess(true);
-            toast.success("Password reset successfully! Redirecting to login...");
-            setTimeout(() => {
-                router.push("/login");
-            }, 3000);
-        } catch (err: any) {
-            toast.error(err.response?.data?.message || "Password reset failed. Please try a new reset link.");
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    if (isSuccess) {
+    if (!token || !email) {
         return (
-            <AuthShell mode="signin">
-                <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-                    <AuthResult
-                        icon={CheckCircle2}
-                        title="Password updated"
-                        action={
-                            <Link
-                                href="/login"
-                                className="flex h-[46px] w-full items-center justify-center rounded-[10px] bg-brand text-sm font-medium text-white transition-colors hover:bg-brand-deep"
-                            >
-                                Go to sign in
-                            </Link>
-                        }
-                    >
-                        Your password has been reset. We&apos;ll take you to sign in in a moment.
-                    </AuthResult>
-                </motion.div>
-            </AuthShell>
+            <>
+                <AuthHeading title="That link has a piece missing" subtitle="Open it straight from the email, or ask for a fresh one." />
+                <Button variant="primary" size="lg" href="/forgot-password" className={wide}>
+                    Send me a new link
+                </Button>
+            </>
         );
     }
 
-    return (
-        <AuthShell mode="signin">
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-                <AuthHeading title="Set a new password" subtitle="Choose a new password for your account." />
+    if (done) {
+        return (
+            <AuthResult
+                title="New password set"
+                action={
+                    <Button variant="primary" size="lg" href="/login" className={wide}>
+                        Log in
+                    </Button>
+                }
+            >
+                You’ve been logged out everywhere else, to be safe.
+            </AuthResult>
+        );
+    }
 
-                <form onSubmit={handleReset} className="space-y-5">
-                    <PasswordField
-                        label="New password"
-                        value={password}
-                        onChange={setPassword}
-                        show={showPassword}
-                        onToggle={() => setShowPassword(!showPassword)}
-                        autoComplete="new-password"
-                        placeholder="At least 8 characters"
-                        minLength={8}
-                    />
-                    <PasswordField
-                        label="Confirm new password"
-                        value={passwordConfirmation}
-                        onChange={setPasswordConfirmation}
-                        show={showConfirmPassword}
-                        onToggle={() => setShowConfirmPassword(!showConfirmPassword)}
-                        autoComplete="new-password"
-                        placeholder="Type it again"
-                        minLength={8}
-                    />
-                    <SubmitButton loading={isLoading} loadingLabel="Updating password…">
-                        Reset password
-                    </SubmitButton>
-                </form>
-            </motion.div>
-        </AuthShell>
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setBusy(true);
+        setError("");
+        try {
+            await api.post("/reset-password", { token, email, password, password_confirmation: password });
+            setDone(true);
+        } catch (err) {
+            setError(errorMessage(err, "That link has expired. Ask for a new one."));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <>
+            <AuthHeading title="Set a new password" subtitle={`For ${email}`} />
+            <form onSubmit={submit} className="space-y-6">
+                {error && <FormError>{error}</FormError>}
+                <PasswordField label="New password" value={password} onChange={setPassword} autoFocus autoComplete="new-password" minLength={8} hint="At least 8 characters. Press the eye to check it." />
+                <SubmitButton loading={busy}>Save it</SubmitButton>
+            </form>
+        </>
     );
 }
 
 export default function ResetPasswordPage() {
     return (
-        <Suspense fallback={<div className="min-h-screen bg-white" />}>
-            <ResetPasswordForm />
-        </Suspense>
+        <AuthShell headline={["Right where", "you left it."]} signature="Tolu Adeyemi">
+            <Suspense>
+                <ResetForm />
+            </Suspense>
+        </AuthShell>
     );
 }

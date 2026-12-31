@@ -215,7 +215,7 @@ export default function UserManagement() {
     };
 
     const creditButton =
-        "inline-flex h-6 items-center rounded-md border border-line bg-white px-1.5 font-mono text-[11px] font-medium text-ink-3 outline-none transition-colors hover:border-line-strong hover:bg-soft hover:text-ink focus-visible:ring-4 focus-visible:ring-brand/15";
+        "inline-flex h-6 items-center rounded-md border border-line bg-white px-1.5 tabular-nums text-xs font-medium text-ink-3 outline-none transition-colors hover:border-line-strong hover:bg-soft hover:text-ink focus-visible:ring-4 focus-visible:ring-brand/15";
 
     return (
         <div className="space-y-6 pb-16">
@@ -286,12 +286,12 @@ export default function UserManagement() {
                                             </Chip>
                                         )}
                                     </td>
-                                    <td className="whitespace-nowrap px-5 py-3 text-right font-mono text-[13px] font-medium text-ink">
+                                    <td className="whitespace-nowrap px-5 py-3 text-right tabular-nums text-sm font-medium text-ink">
                                         {u.job_applications_count}
                                     </td>
                                     <td className="px-5 py-3">
                                         <div className="flex items-center gap-2.5">
-                                            <span className="min-w-12 font-mono text-[13px] font-medium text-ink">{(u.credits || 0).toLocaleString()}</span>
+                                            <span className="min-w-12 tabular-nums text-sm font-medium text-ink">{(u.credits || 0).toLocaleString()}</span>
                                             <div className="flex gap-1">
                                                 <button
                                                     type="button"
@@ -390,7 +390,7 @@ export default function UserManagement() {
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.97, y: 12 }}
                             transition={{ duration: 0.18 }}
-                            className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_64px_-24px_rgba(29,29,39,0.35)]"
+                            className="relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-white"
                         >
                             <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
                                 <div className="flex min-w-0 items-center gap-3">
@@ -401,7 +401,7 @@ export default function UserManagement() {
                                         <h2 id="user-activity-title" className="truncate text-base font-semibold leading-[22px] text-ink">
                                             {selectedUser?.name}&apos;s activity
                                         </h2>
-                                        <p className="truncate text-[13px] leading-[18px] text-ink-3">{selectedUser?.email}</p>
+                                        <p className="truncate text-sm leading-5 text-ink-3">{selectedUser?.email}</p>
                                     </div>
                                 </div>
                                 <button
@@ -431,10 +431,10 @@ export default function UserManagement() {
                                                         <Icon className="h-4 w-4" />
                                                     </span>
                                                     <div className="min-w-0 flex-1">
-                                                        <div className="text-[13px] leading-[18px] text-ink-3">{item.title}</div>
+                                                        <div className="text-sm leading-5 text-ink-3">{item.title}</div>
                                                         <div className="mt-0.5 text-sm font-medium leading-5 text-ink">{item.description}</div>
                                                     </div>
-                                                    <span className="shrink-0 whitespace-nowrap pt-0.5 font-mono text-[11px] leading-4 text-ink-4">
+                                                    <span className="shrink-0 whitespace-nowrap pt-0.5 tabular-nums text-xs leading-4 text-ink-4">
                                                         {formatWhen(item.created_at)}
                                                     </span>
                                                 </li>

@@ -192,7 +192,7 @@ export default function GuestSignPage() {
                                     <img src="/logo.png" alt="" className="h-6 w-6 object-contain" />
                                 </span>
                                 <span className="min-w-0 flex-1">
-                                    <span className="block text-[13px] leading-[18px] text-ink-3">Signed with</span>
+                                    <span className="block text-sm leading-5 text-ink-3">Signed with</span>
                                     <span className="block text-sm font-semibold leading-5 text-ink">Offerra DocSign</span>
                                 </span>
                                 <ArrowRight className="h-4 w-4 text-ink-4 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" />
@@ -237,7 +237,7 @@ export default function GuestSignPage() {
                                         <User className="h-4 w-4" />
                                     </span>
                                     <div className="min-w-0">
-                                        <dt className="text-[13px] leading-[18px] text-ink-3">From</dt>
+                                        <dt className="text-sm leading-5 text-ink-3">From</dt>
                                         <dd className="truncate text-sm font-medium leading-5 text-ink">{sender}</dd>
                                     </div>
                                 </div>
@@ -246,7 +246,7 @@ export default function GuestSignPage() {
                                         <FileText className="h-4 w-4" />
                                     </span>
                                     <div className="min-w-0">
-                                        <dt className="text-[13px] leading-[18px] text-ink-3">Document</dt>
+                                        <dt className="text-sm leading-5 text-ink-3">Document</dt>
                                         <dd className="truncate text-sm font-medium leading-5 text-ink">{signRequest.document.name}</dd>
                                     </div>
                                 </div>

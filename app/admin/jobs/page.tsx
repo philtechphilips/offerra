@@ -87,7 +87,7 @@ export default function JobAnalytics() {
                     <Card key={t.label} className="p-5">
                         <div className="text-sm leading-5 text-ink-3">{t.label}</div>
                         <div className="mt-1.5 truncate text-[28px] font-medium leading-9 tracking-[-0.02em] text-ink">{t.value}</div>
-                        <div className="mt-1 text-[13px] font-medium leading-[18px] text-ink-4">{t.caption}</div>
+                        <div className="mt-1 text-sm font-medium leading-[18px] text-ink-4">{t.caption}</div>
                     </Card>
                 ))}
             </div>
@@ -110,13 +110,13 @@ export default function JobAnalytics() {
                                         transition={{ delay: i * 0.05 }}
                                         className="rounded-xl bg-soft p-4"
                                     >
-                                        <div className="flex items-center gap-2 text-[13px] font-medium leading-[18px] text-ink-2">
+                                        <div className="flex items-center gap-2 text-sm font-medium leading-[18px] text-ink-2">
                                             <span className={cn("h-2 w-2 rounded-full", stageBar[item.status] ?? "bg-ink-4")} />
                                             {stageLabel[item.status] ?? item.status}
                                         </div>
                                         <div className="mt-2 flex items-baseline gap-2">
                                             <span className="text-2xl font-medium leading-8 tracking-[-0.02em] text-ink">{num(item.total).toLocaleString()}</span>
-                                            <span className="font-mono text-xs text-ink-4">{share}%</span>
+                                            <span className="tabular-nums text-xs text-ink-4">{share}%</span>
                                         </div>
                                     </motion.div>
                                 );
@@ -137,12 +137,12 @@ export default function JobAnalytics() {
                                 const barWidth = Math.round((num(company.total) / (topMax || 1)) * 100);
                                 return (
                                     <li key={company.company ?? i} className="flex items-center gap-3">
-                                        <span className="w-5 shrink-0 font-mono text-xs text-ink-4">{String(i + 1).padStart(2, "0")}</span>
+                                        <span className="w-5 shrink-0 tabular-nums text-xs text-ink-4">{String(i + 1).padStart(2, "0")}</span>
                                         <CompanyMark name={company.company} size={32} />
                                         <div className="min-w-0 flex-1 space-y-1.5">
                                             <div className="flex items-center justify-between gap-3 text-sm leading-5">
                                                 <span className="truncate font-medium text-ink">{company.company || "Unknown"}</span>
-                                                <span className="shrink-0 font-mono text-[13px] text-ink-3">
+                                                <span className="shrink-0 tabular-nums text-sm text-ink-3">
                                                     {num(company.total).toLocaleString()} {num(company.total) === 1 ? "job" : "jobs"}
                                                     <span className="text-ink-4"> · {percentage}%</span>
                                                 </span>

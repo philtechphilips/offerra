@@ -157,7 +157,7 @@ export default function AdminSettings() {
                                         <li key={setting.id} className="flex flex-col gap-3 py-3.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
                                             <label htmlFor={inputId} className="min-w-0">
                                                 <span className="block text-sm font-medium leading-5 text-ink">{setting.display_name}</span>
-                                                <span className="block font-mono text-xs leading-4 text-ink-4">{setting.key}</span>
+                                                <span className="block tabular-nums text-xs leading-4 text-ink-4">{setting.key}</span>
                                             </label>
                                             <div className="relative w-full shrink-0 sm:w-[180px]">
                                                 <input
@@ -167,7 +167,7 @@ export default function AdminSettings() {
                                                     onChange={(e) => handleChange(setting.key, e.target.value)}
                                                     className={cn(inputClass, "pr-[72px] font-mono")}
                                                 />
-                                                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] text-ink-4">credits</span>
+                                                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-ink-4">credits</span>
                                             </div>
                                         </li>
                                     );
@@ -189,12 +189,12 @@ export default function AdminSettings() {
                                             <li key={setting.id} className="flex items-center justify-between gap-4 py-3.5 last:pb-0">
                                                 <label htmlFor={inputId} className="min-w-0 cursor-pointer">
                                                     <span className="block text-sm font-medium leading-5 text-ink">{setting.display_name}</span>
-                                                    <span id={`${inputId}-hint`} className="block font-mono text-xs leading-4 text-ink-4">
+                                                    <span id={`${inputId}-hint`} className="block tabular-nums text-xs leading-4 text-ink-4">
                                                         {setting.key}
                                                     </span>
                                                 </label>
                                                 <div className="flex shrink-0 items-center gap-2.5">
-                                                    <span className={cn("text-[13px] font-medium", on ? "text-brand" : "text-ink-4")}>
+                                                    <span className={cn("text-sm font-medium", on ? "text-brand" : "text-ink-4")}>
                                                         {on ? "Enabled" : "Disabled"}
                                                     </span>
                                                     <Switch
@@ -211,7 +211,7 @@ export default function AdminSettings() {
                                         <li key={setting.id} className="space-y-1.5 py-3.5 last:pb-0">
                                             <label htmlFor={inputId} className="block">
                                                 <span className="block text-sm font-medium leading-5 text-ink">{setting.display_name}</span>
-                                                <span className="block font-mono text-xs leading-4 text-ink-4">{setting.key}</span>
+                                                <span className="block tabular-nums text-xs leading-4 text-ink-4">{setting.key}</span>
                                             </label>
                                             <input
                                                 id={inputId}
@@ -235,10 +235,10 @@ export default function AdminSettings() {
                             <Zap className="h-[18px] w-[18px]" />
                         </span>
                         <h3 className="pt-1 text-base font-semibold leading-[22px]">How credit costs work</h3>
-                        <p className="text-[13px] leading-5 text-white/70">
+                        <p className="text-sm leading-5 text-white/70">
                             Each value is how many credits come off a user&apos;s balance when they run that AI feature.
                         </p>
-                        <p className="text-[13px] leading-5 text-white/70">
+                        <p className="text-sm leading-5 text-white/70">
                             Too low and it hurts margins; too high and people stop using it.
                         </p>
                     </div>
@@ -248,17 +248,17 @@ export default function AdminSettings() {
                             <Info className="h-4 w-4 text-brand" />
                             Pricing guide
                         </div>
-                        <p className="text-[13px] leading-5 text-ink-3">
+                        <p className="text-sm leading-5 text-ink-3">
                             1 credit is roughly <span className="font-medium text-ink">$0.20–$0.50</span>, depending on the pack bought.
                         </p>
-                        <p className="text-[13px] leading-5 text-ink-3">
+                        <p className="text-sm leading-5 text-ink-3">
                             So a CV optimisation at <span className="font-medium text-ink">5 credits</span> costs the user about{" "}
                             <span className="font-medium text-ink">$1.00–$2.50</span>.
                         </p>
                     </Card>
 
                     {settings.some(s => s.key === "billing_enabled") && (
-                        <div className="flex items-start gap-2.5 rounded-xl bg-soft p-4 text-[13px] leading-[18px] text-ink-2">
+                        <div className="flex items-start gap-2.5 rounded-xl bg-soft p-4 text-sm leading-5 text-ink-2">
                             <SlidersHorizontal className="mt-px h-4 w-4 shrink-0 text-ink-4" />
                             With billing checkout on, the user billing page shows credit packs and payment instead of the free beta.
                         </div>

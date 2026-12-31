@@ -126,7 +126,7 @@ export default function AdminDashboard() {
                     <Card key={card.label} className="p-5">
                         <div className="text-sm leading-5 text-ink-3">{card.label}</div>
                         <div className="mt-1.5 truncate text-[28px] font-medium leading-9 tracking-[-0.02em] text-ink">{card.value}</div>
-                        <div className={cn("mt-1 text-[13px] font-medium leading-[18px]", card.tone)}>{card.caption}</div>
+                        <div className={cn("mt-1 text-sm font-medium leading-[18px]", card.tone)}>{card.caption}</div>
                     </Card>
                 ))}
             </div>
@@ -148,7 +148,7 @@ export default function AdminDashboard() {
                                                 <span className={cn("h-2 w-2 rounded-full", stageBar[item.status] ?? "bg-ink-4")} />
                                                 {stageLabel[item.status] ?? item.status}
                                             </span>
-                                            <span className="font-mono text-[13px] text-ink-3">
+                                            <span className="tabular-nums text-sm text-ink-3">
                                                 {Number(item.total).toLocaleString()} <span className="text-ink-4">· {percentage}%</span>
                                             </span>
                                         </div>
@@ -183,7 +183,7 @@ export default function AdminDashboard() {
                         <ul className="mt-4 divide-y divide-line">
                             {popularPlans.map((plan) => (
                                 <li key={plan.id} className="flex items-center gap-3 py-3 first:pt-1 last:pb-0">
-                                    <span className="flex h-9 min-w-9 shrink-0 items-center justify-center rounded-[10px] bg-soft px-2 font-mono text-xs font-medium text-ink-2">
+                                    <span className="flex h-9 min-w-9 shrink-0 items-center justify-center rounded-[10px] bg-soft px-2 tabular-nums text-xs font-medium text-ink-2">
                                         ${plan.price_usd}
                                     </span>
                                     <span className="min-w-0 flex-1">
@@ -191,7 +191,7 @@ export default function AdminDashboard() {
                                         <span className="block text-xs leading-4 text-ink-3">{plan.credits} credits</span>
                                     </span>
                                     <span className="shrink-0 text-right">
-                                        <span className="block font-mono text-sm font-medium text-ink">{plan.transactions_count}</span>
+                                        <span className="block tabular-nums text-sm font-medium text-ink">{plan.transactions_count}</span>
                                         <span className="block text-xs leading-4 text-ink-4">{plan.transactions_count === 1 ? "sale" : "sales"}</span>
                                     </span>
                                 </li>
@@ -234,12 +234,12 @@ export default function AdminDashboard() {
                                                 idx === recentDays.length - 1 ? "bg-brand" : "bg-brand-200"
                                             )}
                                         >
-                                            <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-night px-2 py-1 font-mono text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                            <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-night px-2 py-1 tabular-nums text-xs text-white opacity-0 transition-opacity group-hover:opacity-100">
                                                 ${total.toLocaleString()}
                                             </span>
                                         </motion.div>
                                     </div>
-                                    <span className="w-full truncate text-center text-[10px] leading-4 text-ink-4 sm:text-xs" aria-hidden>
+                                    <span className="w-full truncate text-center text-xs leading-4 text-ink-4 sm:text-xs" aria-hidden>
                                         <span className="sm:hidden">{label.split(" ")[0]}</span>
                                         <span className="hidden sm:inline">{label}</span>
                                     </span>
@@ -269,11 +269,11 @@ export default function AdminDashboard() {
                 </div>
                 <div className="grid shrink-0 grid-cols-2 gap-3 md:w-[360px]">
                     <div className="rounded-xl bg-white/10 p-4">
-                        <div className="text-[13px] leading-[18px] text-white/60">New users</div>
+                        <div className="text-sm leading-5 text-white/60">New users</div>
                         <div className="mt-1 text-[28px] font-medium leading-9 tracking-[-0.02em]">+{valueFormatter(stats?.growth?.users_30d)}</div>
                     </div>
                     <div className="rounded-xl bg-white/10 p-4">
-                        <div className="text-[13px] leading-[18px] text-white/60">New jobs</div>
+                        <div className="text-sm leading-5 text-white/60">New jobs</div>
                         <div className="mt-1 text-[28px] font-medium leading-9 tracking-[-0.02em]">+{valueFormatter(stats?.growth?.jobs_30d)}</div>
                     </div>
                 </div>

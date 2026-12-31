@@ -179,7 +179,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
             <Icon className="h-3.5 w-3.5" />
             {text}
             {!!count && count > 0 && (
-                <span className="rounded-full bg-brand-50 px-1.5 text-[11px] font-medium leading-4 text-brand-deep">{count}</span>
+                <span className="rounded-full bg-brand-50 px-1.5 text-xs font-medium leading-4 text-brand-deep">{count}</span>
             )}
         </span>
     );
@@ -204,7 +204,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.97, y: 12 }}
                         transition={{ duration: 0.18 }}
-                        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-y-auto rounded-2xl border border-line bg-white shadow-[0_24px_64px_-24px_rgba(29,29,39,0.35)]"
+                        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-y-auto rounded-2xl border border-line bg-white"
                     >
                         {/* Header & tabs */}
                         <div className="flex items-start gap-3.5 px-6 pt-6">
@@ -215,7 +215,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                                 <h2 id="signature-modal-title" className="text-base font-semibold leading-[22px] text-ink">
                                     {title}
                                 </h2>
-                                <p className="mt-0.5 text-[13px] leading-[18px] text-ink-3">
+                                <p className="mt-0.5 text-sm leading-5 text-ink-3">
                                     {guest ? "Draw it or upload an image." : <>Draw it, upload an image, or pick one you&apos;ve saved.</>}
                                 </p>
                             </div>
@@ -263,7 +263,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                                     <button
                                         type="button"
                                         onClick={handleClear}
-                                        className="absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-[13px] font-medium text-ink-2 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
+                                        className="absolute bottom-3 right-3 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-sm font-medium text-ink-2 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
                                     >
                                         <RotateCcw className="h-3.5 w-3.5" /> Clear
                                     </button>
@@ -295,7 +295,7 @@ export default function SignatureModal({ isOpen, onClose, onSave, title = "Add y
                                                 <Upload className="h-5 w-5" />
                                             </span>
                                             <span className="mt-3.5 text-[15px] font-semibold text-ink">Choose an image</span>
-                                            <span className="mt-1 text-[13px] leading-[18px] text-ink-3">A PNG or JPG of your signature</span>
+                                            <span className="mt-1 text-sm leading-5 text-ink-3">A PNG or JPG of your signature</span>
                                         </button>
                                     )}
                                     <input type="file" ref={fileInputRef} className="hidden" accept="image/*" onChange={handleFileUpload} />

@@ -48,8 +48,8 @@ export function Chip({
     return (
         <span
             className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-medium",
-                size === "sm" ? "px-[9px] py-1 text-xs leading-4" : "px-3 py-[7px] text-[13px] leading-4",
+                "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium",
+                size === "sm" ? "px-2.5 py-1 text-sm leading-5" : "px-3 py-1.5 text-sm leading-5",
                 toneClass[tone],
                 className
             )}
@@ -65,13 +65,13 @@ export function Chip({
 export const stageTone: Record<string, Tone> = {
     tracking: "gray",
     applied: "blue",
-    interview: "amber",
+    interview: "violet",
     offer: "green",
     rejected: "red",
 };
 
 export const stageLabel: Record<string, string> = {
-    tracking: "Tracking",
+    tracking: "Saved",
     applied: "Applied",
     interview: "Interview",
     offer: "Offer",
@@ -94,37 +94,39 @@ export function StageChip({ status }: { status: string }) {
     );
 }
 
-type ButtonVariant = "primary" | "secondary" | "dark" | "light" | "ghost" | "outline-light";
+type ButtonVariant = "primary" | "danger" | "secondary" | "dark" | "light" | "ghost" | "outline-light";
 
 const buttonVariant: Record<ButtonVariant, string> = {
+    danger: "bg-danger text-white hover:bg-[#962E09]",
     primary: "bg-brand text-white hover:bg-brand-deep",
-    secondary: "border border-line-strong bg-white text-ink hover:bg-soft",
-    dark: "bg-night text-white hover:bg-black",
+    secondary: "border border-line-strong bg-white text-ink hover:border-brand-300 hover:bg-brand-50",
+    dark: "bg-ink text-white hover:bg-black",
     light: "bg-white text-ink hover:bg-white/90",
     ghost: "text-ink-2 hover:bg-soft hover:text-ink",
     "outline-light": "border border-white/25 text-white hover:bg-white/10",
 };
 
 const buttonSize = {
-    sm: "h-8 gap-1.5 rounded-lg px-3 text-[13px]",
-    md: "h-[42px] gap-2 rounded-[10px] px-4 text-sm",
-    lg: "h-12 gap-2 rounded-[10px] px-4 text-sm",
+    sm: "h-9 gap-1.5 rounded-[10px] px-3.5 text-sm",
+    md: "h-11 gap-2 rounded-[11px] px-[18px] text-[15px]",
+    lg: "h-[52px] gap-2 rounded-xl px-5 text-base",
 };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: ButtonVariant;
     size?: keyof typeof buttonSize;
     icon?: ComponentType<{ className?: string }>;
+    iconRight?: ComponentType<{ className?: string }>;
     loading?: boolean;
     href?: string;
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-    { variant = "secondary", size = "md", icon: Icon, loading, href, className, children, disabled, ...rest },
+    { variant = "secondary", size = "md", icon: Icon, iconRight: IconRight, loading, href, className, children, disabled, ...rest },
     ref
 ) {
     const classes = cn(
-        "inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-colors active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex shrink-0 items-center justify-center whitespace-nowrap font-display font-medium transition-colors outline-none focus-visible:ring-4 focus-visible:ring-brand/20 active:scale-[0.985] disabled:pointer-events-none disabled:opacity-50",
         buttonVariant[variant],
         buttonSize[size],
         className
@@ -132,11 +134,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     const content = (
         <>
             {loading ? (
-                <Loader2 className={cn("shrink-0 animate-spin", size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4")} />
+                <Loader2 className={cn("shrink-0 animate-spin", size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]")} />
             ) : (
-                Icon && <Icon className={cn("shrink-0", size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4")} />
+                Icon && <Icon className={cn("shrink-0", size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]")} />
             )}
             {children}
+            {IconRight && !loading && <IconRight className={cn("shrink-0", size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]")} />}
         </>
     );
     if (href) {
@@ -155,7 +158,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
     return (
-        <div data-reveal className={cn("rounded-2xl border border-line bg-white", className)} {...rest}>
+        <div data-reveal className={cn("rounded-[20px] border border-line bg-white", className)} {...rest}>
             {children}
         </div>
     );
@@ -175,8 +178,8 @@ export function CardHead({
     return (
         <div className={cn("flex items-center justify-between gap-4", className)}>
             <div className="min-w-0">
-                <h3 className="text-base font-semibold leading-[22px] tracking-[-0.01em] text-ink">{title}</h3>
-                {subtitle && <p className="mt-0.5 text-[13px] leading-[18px] text-ink-3">{subtitle}</p>}
+                <h3 className="font-display text-[19px] font-medium leading-[26px] tracking-[-0.015em] text-ink">{title}</h3>
+                {subtitle && <p className="mt-0.5 text-sm text-ink-3">{subtitle}</p>}
             </div>
             {action}
         </div>
@@ -195,13 +198,13 @@ export function PageHead({
     actions?: ReactNode;
 }) {
     return (
-        <div data-reveal className="flex flex-col gap-4 pt-3 sm:flex-row sm:items-end sm:justify-between">
+        <div data-reveal className="flex flex-col gap-5 pt-2 sm:flex-row sm:items-end sm:justify-between">
             <div className="min-w-0 space-y-1.5">
                 {eyebrow}
-                <h1 className="text-[28px] font-medium leading-[34px] tracking-[-0.025em] text-ink sm:text-[32px] sm:leading-[38px]">
+                <h1 className="font-display text-[30px] font-medium leading-[36px] tracking-[-0.03em] text-ink sm:text-[36px] sm:leading-[42px]">
                     {title}
                 </h1>
-                {subtitle && <div className="text-sm leading-5 text-ink-3">{subtitle}</div>}
+                {subtitle && <div className="max-w-[640px] text-base leading-6 text-ink-3">{subtitle}</div>}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-3">{actions}</div>}
         </div>
@@ -225,12 +228,12 @@ export function StepCard({
     return (
         <Card className={cn("space-y-3.5 p-5", className)}>
             <div className="flex items-center gap-3">
-                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white">
+                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white">
                     {n}
                 </span>
                 <div className="min-w-0">
-                    <div className="text-[15px] font-semibold leading-5 text-ink">{title}</div>
-                    {subtitle && <div className="mt-px truncate text-[13px] leading-[18px] text-ink-3">{subtitle}</div>}
+                    <div className="font-display text-[17px] font-medium leading-6 text-ink">{title}</div>
+                    {subtitle && <div className="truncate text-sm text-ink-3">{subtitle}</div>}
                 </div>
             </div>
             {children}
@@ -252,7 +255,7 @@ export function Segmented<T extends string>({
     full?: boolean;
 }) {
     return (
-        <div className={cn("inline-flex gap-0.5 rounded-[10px] bg-soft p-[3px]", full && "flex w-full", className)}>
+        <div className={cn("inline-flex gap-0.5 rounded-xl bg-soft p-1", full && "flex w-full", className)}>
             {options.map((o) => {
                 const active = o.value === value;
                 return (
@@ -261,9 +264,9 @@ export function Segmented<T extends string>({
                         type="button"
                         onClick={() => onChange(o.value)}
                         className={cn(
-                            "whitespace-nowrap rounded-lg border px-3 py-1.5 text-[13px] font-medium leading-[18px] transition-colors",
+                            "whitespace-nowrap rounded-[9px] border px-3.5 py-[7px] text-sm font-medium leading-5 transition-colors outline-none focus-visible:ring-4 focus-visible:ring-brand/15",
                             full && "flex-1",
-                            active ? "border-line bg-white text-ink" : "border-transparent text-ink-3 hover:text-ink"
+                            active ? "border-line-strong bg-white text-ink" : "border-transparent text-ink-3 hover:text-ink"
                         )}
                     >
                         {o.label}
@@ -274,15 +277,9 @@ export function Segmented<T extends string>({
     );
 }
 
-const avatarTones = [
-    "bg-ok-bg text-ok",
-    "bg-warn-bg text-warn",
-    "bg-violet-bg text-violet",
-    "bg-brand-50 text-brand-deep",
-    "bg-night text-white",
-];
+const avatarTones = ["#2350F0", "#0A8FC2", "#5B3FC4", "#1F7A4D", "#B4530A", "#46557F", "#B02A4C", "#0F766E"];
 
-/** A company's initial on a soft tile; the colour is stable per name. */
+/** A company's initial on a coloured tile; the colour is stable per name. */
 export function CompanyMark({ name, size = 34, className }: { name?: string | null; size?: number; className?: string }) {
     const label = (name ?? "").trim();
     const letter = label ? label[0].toUpperCase() : "?";
@@ -290,10 +287,9 @@ export function CompanyMark({ name, size = 34, className }: { name?: string | nu
     for (let i = 0; i < label.length; i++) hash = (hash * 31 + label.charCodeAt(i)) >>> 0;
     return (
         <span
-            style={{ width: size, height: size }}
+            style={{ width: size, height: size, fontSize: size * 0.45, borderRadius: size * 0.26, backgroundColor: avatarTones[hash % avatarTones.length] }}
             className={cn(
-                "flex shrink-0 items-center justify-center rounded-[10px] text-sm font-semibold",
-                avatarTones[hash % avatarTones.length],
+                "flex shrink-0 items-center justify-center font-semibold leading-none text-white",
                 className
             )}
         >
@@ -402,8 +398,8 @@ export function FileOption({
                 <Icon className="h-[18px] w-[18px]" />
             </span>
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium leading-5 text-ink">{title}</span>
-                {meta && <span className="mt-px block truncate text-xs leading-4 text-ink-3">{meta}</span>}
+                <span className="block truncate text-[15px] font-medium leading-[22px] text-ink">{title}</span>
+                {meta && <span className="block truncate text-sm leading-5 text-ink-3">{meta}</span>}
             </span>
             {action}
             <span
@@ -420,7 +416,7 @@ export function FileOption({
 
 export function SectionLabel({ dot = "bg-brand", children }: { dot?: string; children: ReactNode }) {
     return (
-        <div className="flex items-center gap-[7px] text-xs font-semibold uppercase leading-4 tracking-[0.06em] text-ink-4">
+        <div className="flex items-center gap-2 text-sm font-medium leading-5 text-ink-2">
             <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
             {children}
         </div>
@@ -445,15 +441,52 @@ export function EmptyState({
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft text-ink-3">
                 <Icon className="h-5 w-5" />
             </span>
-            <div className="mt-3.5 text-[15px] font-semibold text-ink">{title}</div>
-            {body && <p className="mt-1.5 max-w-sm text-[13px] leading-5 text-ink-3">{body}</p>}
+            <div className="mt-4 font-display text-[18px] font-medium leading-6 text-ink">{title}</div>
+            {body && <p className="mt-1.5 max-w-[380px] text-[15px] leading-[23px] text-ink-3">{body}</p>}
             {action && <div className="mt-4">{action}</div>}
         </div>
     );
 }
 
 export const inputClass =
-    "h-[42px] w-full rounded-[10px] border border-line bg-white px-3.5 text-sm text-ink placeholder:text-ink-4 outline-none transition-colors focus:border-brand focus:ring-4 focus:ring-brand/10";
+    "h-[46px] w-full rounded-xl border border-line-strong bg-white px-3.5 text-[15px] text-ink placeholder:text-ink-4 outline-none transition-colors hover:border-brand-300 focus:border-brand focus:ring-4 focus:ring-brand/10 disabled:bg-soft disabled:text-ink-3";
 
 export const textareaClass =
-    "w-full resize-none rounded-xl border border-line bg-soft p-4 text-sm leading-[22px] text-ink-2 placeholder:text-ink-4 outline-none transition-colors focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10";
+    "w-full resize-none rounded-xl border border-line-strong bg-white p-4 text-[15px] leading-6 text-ink placeholder:text-ink-4 outline-none transition-colors hover:border-brand-300 focus:border-brand focus:ring-4 focus:ring-brand/10";
+
+/** Numbers side by side with hairlines between them, instead of a card each. */
+export function StatStrip({ items }: { items: { label: string; value: ReactNode; note?: ReactNode }[] }) {
+    return (
+        <dl data-reveal className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
+            {items.map((item, i) => (
+                <div
+                    key={item.label}
+                    className={cn(
+                        "min-w-0 py-5 pr-4 lg:border-l lg:pl-7 lg:first:border-l-0 lg:first:pl-0",
+                        "border-line",
+                        i % 2 === 1 && "border-l pl-5",
+                        i > 1 && "border-t lg:border-t-0"
+                    )}
+                >
+                    <dd className="font-display text-[34px] font-medium leading-[40px] tracking-[-0.03em] text-ink">{item.value}</dd>
+                    <dt className="mt-1 text-[15px] font-medium leading-[22px] text-ink">{item.label}</dt>
+                    {item.note && <dd className="text-sm text-ink-3">{item.note}</dd>}
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+/** A label above any form control. */
+export function FormField({ label, hint, required, children }: { label: ReactNode; hint?: ReactNode; required?: boolean; children: ReactNode }) {
+    return (
+        <label className="block space-y-1.5">
+            <span className="block text-sm font-medium text-ink">
+                {label}
+                {required && <span className="text-danger"> *</span>}
+            </span>
+            {children}
+            {hint && <span className="block text-sm text-ink-3">{hint}</span>}
+        </label>
+    );
+}

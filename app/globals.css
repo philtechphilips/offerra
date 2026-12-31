@@ -1,42 +1,50 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Rethink Sans", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-signature: "Mrs Saint Delafield", "Snell Roundhand", cursive;
 
-  /* Offerra design tokens (Figma: Offerra) */
+  /* Nothing in the product is set smaller than 13px. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+
+  /* Offerra design tokens (Figma: Offerra, "Landing v2" and "Dashboard v2") */
   --color-brand: #2350F0;
   --color-brand-deep: #1B3FC7;
-  --color-brand-navy: #1A2E9E;
-  --color-brand-50: #EEF1FE;
-  --color-brand-100: #E8EDFF;
-  --color-brand-200: #D9E1FD;
-  --color-brand-300: #8FA8FF;
+  --color-brand-navy: #0B1642;
+  --color-brand-50: #EAEFFE;
+  --color-brand-100: #DFE7FE;
+  --color-brand-200: #C9D5FF;
+  --color-brand-300: #9FB4FF;
 
-  --color-ink: #1D1D27;
-  --color-ink-2: #3B3A4F;
-  --color-ink-3: #5C5B70;
-  --color-ink-4: #8E8DA0;
-  --color-night: #1D1D27;
-  --color-black: #0B0B0D;
+  --color-ink: #0E1A3C;
+  --color-ink-2: #36415F;
+  --color-ink-3: #55607C;
+  --color-ink-4: #68728C;
+  --color-night: #0B1642;
+  --color-black: #060D2B;
 
-  --color-line: #E7E7EF;
-  --color-line-strong: #D9D9E3;
-  --color-canvas: #F7F7FB;
-  --color-soft: #F3F3F8;
+  --color-line: #E3E8F3;
+  --color-line-strong: #D0D8E9;
+  --color-canvas: #FFFFFF;
+  --color-soft: #F5F7FD;
 
   --color-ok: #15803D;
   --color-ok-bg: #E7F6EC;
   --color-ok-dot: #16A34A;
-  --color-warn: #B45309;
+  --color-warn: #A64B06;
   --color-warn-bg: #FDF1DF;
   --color-warn-dot: #D97706;
-  --color-violet: #6D28D9;
-  --color-violet-bg: #F1ECFE;
-  --color-danger: #C2410C;
+  --color-violet: #5B3FC4;
+  --color-violet-bg: #EFECFD;
+  --color-danger: #B3380C;
   --color-danger-bg: #FDEDE5;
 
-  /* Shadows are off by default: the design uses borders. Floating layers set their own. */
+  /* No shadows anywhere: the design separates things with hairlines and tints. */
   --shadow-sm: none;
   --shadow-md: none;
   --shadow-lg: none;
@@ -47,12 +55,12 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #1D1D27;
+  --foreground: #0E1A3C;
   --card: #ffffff;
-  --card-foreground: #1D1D27;
-  --border: #E7E7EF;
-  --muted: #F3F3F8;
-  --muted-foreground: #5C5B70;
+  --card-foreground: #0E1A3C;
+  --border: #E3E8F3;
+  --muted: #F5F7FD;
+  --muted-foreground: #55607C;
   --primary: #2350F0;
   --ring: #2350F0;
 }
@@ -67,10 +75,10 @@ body {
 
 /* The Offerra wordmark: Outfit Black, tight, with a blue full stop. */
 .wordmark {
-  font-family: var(--font-outfit), sans-serif;
+  font-family: "Outfit", sans-serif;
   font-weight: 900;
   letter-spacing: -0.05em;
-  color: #0F172A;
+  color: var(--color-ink);
 }
 
 ::selection {

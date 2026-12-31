@@ -22,7 +22,7 @@ import { cn } from "@/app/lib/utils";
 import dynamic from "next/dynamic";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { useInfiniteScroll } from "@/app/lib/useInfiniteScroll";
-import { Button, Card, Chip, PageHead } from "@/components/dashboard/ui";
+import { Button, Chip, PageHead, inputClass } from "@/components/dashboard/ui";
 
 const PdfEditor = dynamic(() => import("@/components/docsign/PdfEditor"), {
     ssr: false,
@@ -73,20 +73,6 @@ function relDay(value?: string | null) {
 
 function filledCount(doc?: Document | null) {
     return (doc?.metadata?.fields ?? []).filter((f: any) => f && String(f.value ?? "").trim()).length;
-}
-
-function StatTile({ icon: Icon, tone, value, label }: { icon: React.ComponentType<{ className?: string }>; tone: string; value: number; label: string }) {
-    return (
-        <Card className="flex items-center gap-3.5 px-5 py-[18px]">
-            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]", tone)}>
-                <Icon className="h-[18px] w-[18px]" />
-            </span>
-            <div>
-                <div className="text-2xl font-medium leading-7 tracking-[-0.02em] text-ink">{value}</div>
-                <div className="text-sm leading-5 text-ink-3">{label}</div>
-            </div>
-        </Card>
-    );
 }
 
 export default function DocSignPage() {
@@ -281,10 +267,10 @@ export default function DocSignPage() {
                     text: "Please review and sign this document.",
                     url: signUrl,
                 });
-                toast.success("Share opened successfully.", { id: tid });
+                toast.success("Link ready.", { id: tid });
             } else {
                 await navigator.clipboard.writeText(signUrl);
-                toast.success("Signing link copied to clipboard!", { id: tid });
+                toast.success("Signing link copied. Paste it to whoever needs to sign.", { id: tid });
             }
         } catch (error) {
             toast.error("Failed to create share link.", { id: tid });
@@ -295,9 +281,9 @@ export default function DocSignPage() {
 
     const handleClearHistory = async () => {
         setConfirmModal({
-            title: "Clear AI history",
-            description: "This clears what AI remembers from fields you've filled before. It can't be undone.",
-            confirmLabel: "Clear history",
+            title: "Forget past answers?",
+            description: "Offerra remembers what you’ve typed into documents before, so it can fill the next one. This wipes that for good.",
+            confirmLabel: "Forget them",
             onConfirm: doClearHistory,
         });
     };
@@ -307,7 +293,7 @@ export default function DocSignPage() {
         setIsClearingHistory(true);
         try {
             await api.post('/documents/clear-memory');
-            toast.success("Field memory cleared successfully.");
+            toast.success("Done. It starts fresh from here.");
         } catch (error) {
             toast.error("Failed to clear history.");
         } finally {
@@ -338,226 +324,133 @@ export default function DocSignPage() {
     const uploadInput = <input type="file" className="sr-only" accept=".pdf,application/pdf" onChange={handleFileUpload} disabled={isUploading} />;
 
     return (
-        <div className="w-full space-y-6 pb-12">
+        <div className="space-y-10">
             <PageHead
-                eyebrow={<Chip tone="green" icon={PenLine}>DocSign Pro</Chip>}
-                title="Document signing"
-                subtitle="Upload contracts, offer letters or NDAs. Fill them in seconds with AI and add your signature."
+                title="Documents"
+                subtitle="Offer letters, contracts and NDAs. Upload the PDF, let Offerra fill in what it knows, then sign."
                 actions={
-                    <>
-                        <Button icon={RotateCcw} onClick={handleClearHistory} loading={isClearingHistory}>
-                            Clear AI history
-                        </Button>
-                        <label
-                            className={cn(
-                                "inline-flex h-[42px] cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-brand px-4 text-sm font-medium text-white transition-colors focus-within:ring-4 focus-within:ring-brand/20 hover:bg-brand-deep",
-                                isUploading && "pointer-events-none opacity-60"
-                            )}
-                        >
-                            {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                            {isUploading ? "Uploading..." : "Upload PDF"}
-                            {uploadInput}
-                        </label>
-                    </>
+                    <label
+                        className={cn(
+                            "inline-flex h-11 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[11px] bg-brand px-[18px] font-display text-[15px] font-medium text-white transition-colors focus-within:ring-4 focus-within:ring-brand/20 hover:bg-brand-deep",
+                            isUploading && "pointer-events-none opacity-60"
+                        )}
+                    >
+                        {isUploading ? <Loader2 className="h-[18px] w-[18px] animate-spin" /> : <Upload className="h-[18px] w-[18px]" />}
+                        {isUploading ? "Uploading" : "Upload a PDF"}
+                        {uploadInput}
+                    </label>
                 }
             />
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <StatTile icon={FileText} tone="bg-brand-50 text-brand" value={totalCount} label="Total documents" />
-                <StatTile icon={Check} tone="bg-ok-bg text-ok" value={signedCount} label="Signed" />
-                <StatTile icon={Clock} tone="bg-warn-bg text-warn" value={pendingCount} label="Waiting on you" />
-            </div>
-
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
-                {/* Document list */}
-                <Card className="overflow-hidden">
-                    <div className="flex flex-col gap-3 px-5 py-[18px] sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                            <h3 className="text-base font-semibold leading-[22px] tracking-[-0.01em] text-ink">Your documents</h3>
-                            <p className="mt-0.5 text-[13px] leading-[18px] text-ink-3">
-                                {totalCount} {totalCount === 1 ? "file" : "files"}
-                                {pendingCount > 0 && ` · ${pendingCount} need${pendingCount === 1 ? "s" : ""} your signature`}
+            {isLoading ? (
+                <div className="grid animate-pulse gap-12 lg:grid-cols-[minmax(0,1fr)_400px]">
+                    <div className="h-[420px] rounded-[22px] bg-soft" />
+                    <div className="h-[420px] rounded-[22px] bg-soft" />
+                </div>
+            ) : documents.length === 0 ? (
+                <label className="flex cursor-pointer flex-col items-center rounded-[26px] border-2 border-dashed border-line-strong px-6 py-20 text-center transition-colors focus-within:border-brand hover:border-brand-300 hover:bg-soft">
+                    <span aria-hidden className="font-signature text-[72px] leading-[70px] text-brand">Your name</span>
+                    <span className="mt-5 font-display text-[24px] font-medium leading-[30px] tracking-[-0.025em] text-ink">Got something to sign?</span>
+                    <span className="mt-2 max-w-[420px] text-base leading-[25px] text-ink-3">Upload the PDF. No printing, no scanning, and the other side can sign from a link.</span>
+                    <span className="mt-6 inline-flex h-11 items-center gap-2 rounded-[11px] bg-brand px-[18px] font-display text-[15px] font-medium text-white">
+                        <Upload className="h-[18px] w-[18px]" />
+                        Upload your first PDF
+                    </span>
+                    {uploadInput}
+                </label>
+            ) : (
+                <div className="grid items-start gap-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14">
+                    <section className="min-w-0">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-base text-ink-3">
+                                {totalCount} {totalCount === 1 ? "document" : "documents"}, {signedCount} signed{pendingCount > 0 && <span className="font-medium text-warn">, {pendingCount} waiting on you</span>}
                             </p>
-                        </div>
-                        <div className="relative w-full sm:w-[220px]">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-4" />
-                            <input
-                                type="text"
-                                placeholder="Search documents"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="h-9 w-full rounded-[10px] border border-line bg-white pl-[33px] pr-3 text-[13px] text-ink outline-none transition-colors placeholder:text-ink-4 focus:border-brand focus:ring-4 focus:ring-brand/10"
-                            />
-                        </div>
-                    </div>
-
-                    {isLoading ? (
-                        <div className="divide-y divide-line border-t border-line">
-                            {[0, 1, 2].map((i) => (
-                                <div key={i} className="flex items-center gap-3 px-5 py-4">
-                                    <div className="h-9 w-9 animate-pulse rounded-lg bg-soft" />
-                                    <div className="flex-1 space-y-2">
-                                        <div className="h-3.5 w-1/2 animate-pulse rounded bg-soft" />
-                                        <div className="h-3 w-1/4 animate-pulse rounded bg-soft" />
-                                    </div>
+                            {documents.length > 5 && (
+                                <div className="relative sm:w-[240px]">
+                                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-4" />
+                                    <input aria-label="Search documents" placeholder="Search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className={cn(inputClass, "pl-11")} />
                                 </div>
-                            ))}
+                            )}
                         </div>
-                    ) : filteredDocs.length > 0 ? (
-                        <div className="divide-y divide-line border-t border-line">
+                        <ul className="mt-4 divide-y divide-line border-y border-line">
                             {filteredDocs.map((doc) => {
                                 const active = selected?.id === doc.id;
                                 const signed = doc.status === "signed";
                                 return (
-                                    <button
-                                        key={doc.id}
-                                        type="button"
-                                        onClick={() => {
-                                            setSelectedId(doc.id);
-                                            if (window.innerWidth < 1024) {
-                                                requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-                                            }
-                                        }}
-                                        aria-pressed={active}
-                                        className={cn(
-                                            "flex w-full items-center gap-3 px-5 py-4 text-left transition-colors",
-                                            active ? "bg-brand-50" : "hover:bg-soft/60"
-                                        )}
-                                    >
-                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-danger">
-                                            <FileText className="h-4 w-4" />
-                                        </span>
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate text-[15px] font-medium leading-5 text-ink">{doc.name}</span>
-                                            <span className="mt-px block truncate text-[13px] leading-[18px] text-ink-3">
-                                                {signed && doc.signed_at ? `Signed ${relDay(doc.signed_at)}` : "PDF"}
-                                                {filledCount(doc) > 0 && ` · ${filledCount(doc)} ${filledCount(doc) === 1 ? "field" : "fields"} filled`}
+                                    <li key={doc.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedId(doc.id);
+                                                if (window.innerWidth < 1024) {
+                                                    requestAnimationFrame(() => previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+                                                }
+                                            }}
+                                            aria-pressed={active}
+                                            className="group flex w-full items-center gap-4 rounded-xl py-4 text-left outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
+                                        >
+                                            <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors", active ? "bg-brand text-white" : "bg-soft text-ink-3 group-hover:bg-brand-50 group-hover:text-brand")}>
+                                                <FileText className="h-5 w-5" />
                                             </span>
-                                        </span>
-                                        <Chip tone={signed ? "green" : "amber"} dot className="hidden sm:inline-flex">
-                                            {signed ? "Signed" : "Waiting on you"}
-                                        </Chip>
-                                        <span className="w-[68px] shrink-0 text-right text-[13px] text-ink-4">{dayLabel(doc.created_at)}</span>
-                                    </button>
+                                            <span className="min-w-0 flex-1">
+                                                <span className={cn("block truncate text-base font-medium leading-6", active ? "text-brand" : "text-ink group-hover:text-brand")}>{doc.name}</span>
+                                                <span className="block truncate text-[15px] text-ink-3">{signed && doc.signed_at ? `Signed ${relDay(doc.signed_at)}` : `Added ${relDay(doc.created_at)}`}</span>
+                                            </span>
+                                            <Chip tone={signed ? "green" : "amber"} dot>
+                                                {signed ? "Signed" : "To sign"}
+                                            </Chip>
+                                        </button>
+                                    </li>
                                 );
                             })}
-                            {hasMore && (
-                                <div ref={sentinelRef} className="flex items-center justify-center py-5">
-                                    {isLoadingMore && <Loader2 className="h-4 w-4 animate-spin text-brand" />}
-                                </div>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="flex flex-col items-center border-t border-line px-6 py-14 text-center">
-                            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft text-ink-3">
-                                <FileText className="h-5 w-5" />
-                            </span>
-                            <div className="mt-3.5 text-[15px] font-semibold text-ink">
-                                {searchQuery ? "No documents match that search" : "No documents yet"}
-                            </div>
-                            <p className="mt-1.5 max-w-xs text-[13px] leading-5 text-ink-3">
-                                {searchQuery ? "Try another name." : "Upload an offer letter, NDA or contract as a PDF to fill and sign it."}
-                            </p>
-                            {!searchQuery && (
-                                <label className="mt-4 inline-flex h-[42px] cursor-pointer items-center gap-2 rounded-[10px] bg-night px-4 text-sm font-medium text-white transition-colors hover:bg-black">
-                                    <Upload className="h-4 w-4" />
-                                    Upload your first PDF
-                                    {uploadInput}
-                                </label>
-                            )}
-                        </div>
-                    )}
-                </Card>
-
-                {/* Preview */}
-                <div ref={previewRef} className="scroll-mt-6 lg:sticky lg:top-6">
-                    <Card className="space-y-4 p-5">
-                        {selected && previewUrl ? (
-                            <>
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                        <h3 className="truncate text-base font-semibold leading-[22px] tracking-[-0.01em] text-ink">{selected.name}</h3>
-                                        <p className="mt-0.5 text-[13px] leading-[18px] text-ink-3">
-                                            {pageCount ? `Page ${previewPage} of ${pageCount}` : "Loading pages…"}
-                                        </p>
-                                    </div>
-                                    {filled > 0 && (
-                                        <Chip tone="blue" icon={Check}>
-                                            {filled} {filled === 1 ? "field" : "fields"} filled
-                                        </Chip>
-                                    )}
-                                </div>
-
-                                <div className="relative rounded-xl bg-soft p-4 pb-16">
-                                    <div className="mx-auto max-w-[330px]">
-                                        <PdfPreview url={previewUrl} page={previewPage} onPages={setPageCount} />
-                                    </div>
-                                    <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-night p-1.5 shadow-[0_8px_24px_-8px_rgba(11,11,13,0.5)]">
-                                        <button
-                                            onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
-                                            disabled={previewPage <= 1}
-                                            aria-label="Previous page"
-                                            title="Previous page"
-                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
-                                        >
-                                            <ChevronLeft className="h-4 w-4" />
-                                        </button>
-                                        <button
-                                            onClick={() => setPreviewPage((p) => Math.min(pageCount ?? p, p + 1))}
-                                            disabled={!pageCount || previewPage >= pageCount}
-                                            aria-label="Next page"
-                                            title="Next page"
-                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-30"
-                                        >
-                                            <ChevronRight className="h-4 w-4" />
-                                        </button>
-                                        <span className="mx-0.5 h-5 w-px bg-white/15" />
-                                        <button
-                                            onClick={() => handleShareAnonymous(selected)}
-                                            disabled={isSharingDocId === selected.id}
-                                            aria-label="Share a signing link"
-                                            title="Share a signing link"
-                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
-                                        >
-                                            {isSharingDocId === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
-                                        </button>
-                                        <button
-                                            onClick={() => handleDownload(selected.id, selected.name, selected.status)}
-                                            aria-label="Download"
-                                            title="Download"
-                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-                                        >
-                                            <Download className="h-4 w-4" />
-                                        </button>
-                                        <button
-                                            onClick={() => handleDelete(selected.id)}
-                                            aria-label="Delete"
-                                            title="Delete"
-                                            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 transition-colors hover:bg-danger hover:text-white"
-                                        >
-                                            <Trash2 className="h-4 w-4" />
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <Button variant="primary" icon={PenLine} onClick={() => startSigning(selected)} className="w-full">
-                                    {selected.status === "signed" ? "Edit or sign again" : "Fill & sign document"}
-                                </Button>
-                            </>
-                        ) : (
-                            <div className="flex min-h-[360px] flex-col items-center justify-center px-6 text-center">
-                                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand">
-                                    <PenLine className="h-5 w-5" />
-                                </span>
-                                <div className="mt-3.5 text-[15px] font-semibold text-ink">Pick a document</div>
-                                <p className="mt-1.5 max-w-xs text-[13px] leading-5 text-ink-3">
-                                    Its first page shows here. Open it to let AI fill the fields, then add your signature.
-                                </p>
+                        </ul>
+                        {filteredDocs.length === 0 && <p className="py-10 text-center text-base text-ink-3">No document has that name.</p>}
+                        {hasMore && (
+                            <div ref={sentinelRef} className="flex items-center justify-center py-5">
+                                {isLoadingMore && <Loader2 className="h-5 w-5 animate-spin text-brand" />}
                             </div>
                         )}
-                    </Card>
+                        <button onClick={handleClearHistory} disabled={isClearingHistory} className="mt-6 text-[15px] font-medium text-ink-3 hover:text-ink disabled:opacity-60">
+                            Forget the answers I’ve filled in before
+                        </button>
+                    </section>
+
+                    {selected && previewUrl && (
+                        <section ref={previewRef} className="scroll-mt-6 lg:sticky lg:top-8">
+                            <div className="rounded-[22px] bg-soft p-6">
+                                <div className="mx-auto max-w-[340px]">
+                                    <PdfPreview url={previewUrl} page={previewPage} onPages={setPageCount} />
+                                </div>
+                                {(pageCount ?? 0) > 1 && (
+                                    <div className="mt-4 flex items-center justify-center gap-3 text-[15px] text-ink-2">
+                                        <button onClick={() => setPreviewPage((p) => Math.max(1, p - 1))} disabled={previewPage <= 1} aria-label="Previous page" className="flex h-9 w-9 items-center justify-center rounded-[10px] hover:bg-white disabled:opacity-30">
+                                            <ChevronLeft className="h-5 w-5" />
+                                        </button>
+                                        Page {previewPage} of {pageCount}
+                                        <button onClick={() => setPreviewPage((p) => Math.min(pageCount ?? p, p + 1))} disabled={!pageCount || previewPage >= pageCount} aria-label="Next page" className="flex h-9 w-9 items-center justify-center rounded-[10px] hover:bg-white disabled:opacity-30">
+                                            <ChevronRight className="h-5 w-5" />
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                            <Button variant="primary" size="lg" icon={PenLine} onClick={() => startSigning(selected)} className="mt-4 w-full">
+                                {selected.status === "signed" ? "Open it again" : "Fill in and sign"}
+                            </Button>
+                            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                                <Button icon={Share2} loading={isSharingDocId === selected.id} onClick={() => handleShareAnonymous(selected)}>
+                                    Send to sign
+                                </Button>
+                                <Button icon={Download} onClick={() => handleDownload(selected.id, selected.name, selected.status)}>
+                                    Download
+                                </Button>
+                            </div>
+                            <button onClick={() => handleDelete(selected.id)} className="mt-4 block w-full text-center text-[15px] font-medium text-ink-3 hover:text-danger">
+                                Delete this document
+                            </button>
+                        </section>
+                    )}
                 </div>
-            </div>
+            )}
 
             {/* PDF Editor Overlay */}
             {editingDocId && editingDocUrl && (

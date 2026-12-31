@@ -69,11 +69,11 @@ export function NotificationDropdown() {
                 onClick={() => setIsOpen(!isOpen)}
                 aria-label="Notifications"
                 className={cn(
-                    "relative flex h-[42px] w-[42px] items-center justify-center rounded-full border border-line bg-white text-ink-2 transition-colors hover:border-line-strong hover:text-ink",
-                    isOpen && "border-line-strong text-ink"
+                    "relative flex h-11 w-11 items-center justify-center rounded-xl border border-transparent bg-white text-ink-2 transition-colors hover:bg-soft hover:text-ink",
+                    isOpen && "bg-soft text-ink"
                 )}
             >
-                <Bell className="h-[17px] w-[17px]" />
+                <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
                     <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-white bg-brand" />
                 )}
@@ -85,13 +85,13 @@ export function NotificationDropdown() {
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute right-0 z-[60] mt-2 w-80 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_48px_-16px_rgba(29,29,39,0.18)] sm:w-96"
+                        className="absolute right-0 z-[60] mt-2 w-80 overflow-hidden rounded-2xl border border-line-strong bg-white sm:w-[400px]"
                     >
                         {/* Header */}
                         <div className="flex items-center justify-between border-b border-line px-5 py-4">
                             <div>
-                                <h3 className="text-base font-semibold leading-[22px] text-ink">Notifications</h3>
-                                <p className="mt-0.5 text-[13px] leading-[18px] text-ink-3">
+                                <h3 className="font-display text-[17px] font-medium leading-6 text-ink">Notifications</h3>
+                                <p className="mt-0.5 text-sm leading-5 text-ink-3">
                                     {unreadCount} unread
                                 </p>
                             </div>
@@ -133,13 +133,13 @@ export function NotificationDropdown() {
                                                     {created && !isNaN(created.getTime()) ? timeAgo(created) : ''}
                                                 </span>
                                             </div>
-                                            <p className="mb-1.5 text-[13px] leading-[18px] text-ink-3">
+                                            <p className="mb-1.5 text-sm leading-5 text-ink-3">
                                                 {data.message ?? ''}
                                             </p>
                                             {data.action_url && (
                                                 <Link
                                                     href={data.action_url}
-                                                    className="inline-flex items-center text-[13px] font-medium text-brand hover:underline"
+                                                    className="inline-flex items-center text-sm font-medium text-brand hover:underline"
                                                 >
                                                     View details
                                                 </Link>
@@ -156,7 +156,7 @@ export function NotificationDropdown() {
                                     <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-soft">
                                         <Bell className="h-5 w-5 text-ink-4" />
                                     </div>
-                                    <p className="text-sm text-ink-3">No new notifications</p>
+                                    <p className="text-sm text-ink-3">You’re all caught up</p>
                                 </div>
                             )}
                         </div>
@@ -168,7 +168,7 @@ export function NotificationDropdown() {
                                     setIsOpen(false);
                                     router.push("/dashboard/activity");
                                 }}
-                                className="text-[13px] font-medium text-brand hover:underline"
+                                className="text-sm font-medium text-brand hover:underline"
                             >
                                 View all activity
                             </button>

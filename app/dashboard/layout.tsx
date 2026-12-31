@@ -6,6 +6,7 @@ import { useAuthStore } from "@/app/store/authStore";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/dashboard/ui";
 import { useState, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import api from "@/app/lib/api";
 
@@ -18,6 +19,8 @@ export default function DashboardLayout({
     const [resending, setResending] = useState(false);
     const [hasSynced, setHasSynced] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const router = useRouter();
+    const pathname = usePathname();
 
     useEffect(() => {
         if (!_hasHydrated || !isLoggedIn || !token || hasSynced) return;
@@ -43,39 +46,40 @@ export default function DashboardLayout({
         setResending(true);
         try {
             await api.post("/email/verification-notification");
-            toast.success("Verification link sent to your email!");
+            toast.success("Link sent. Check your inbox.");
         } catch (err) {
-            toast.error("Failed to send verification link.");
+            toast.error("That didn’t send. Try again in a minute.");
         } finally {
             setResending(false);
         }
     };
 
-    // Wait for hydration
-    if (!_hasHydrated) return null;
+    const signedOut = _hasHydrated && (!isLoggedIn || !token);
+    useEffect(() => {
+        if (signedOut) router.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
+    }, [signedOut, router, pathname]);
 
-    // Not logged in (handled by page.tsx too, but good for layout)
-    if (!isLoggedIn || !token) return <>{children}</>;
+    if (!_hasHydrated || signedOut) return null;
 
     // Unverified people can use the dashboard; a banner reminds them to confirm their email.
     const needsVerification = Boolean(user && !user.email_verified_at);
 
     return (
-        <div className="flex h-screen bg-canvas">
+        <div className="flex h-dvh bg-canvas">
             <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-                <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-12 sm:px-6 lg:px-10">
-                    <div className="mx-auto w-full max-w-[1280px]">
-                        <Header onMenuClick={() => setSidebarOpen(true)} />
-                        <div className="pt-6">
+                <Header onMenuClick={() => setSidebarOpen(true)} />
+                <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 pb-16 sm:px-6 lg:px-10">
+                    <div className="mx-auto w-full max-w-[1240px]">
+                        <div className="pt-8">
                             {needsVerification && (
                                 <div
                                     role="status"
-                                    className="mb-6 flex flex-col gap-3 rounded-xl border border-warn-dot/25 bg-warn-bg px-4 py-3 sm:flex-row sm:items-center"
+                                    className="mb-6 flex flex-col gap-3 rounded-2xl bg-warn-bg px-5 py-4 sm:flex-row sm:items-center"
                                 >
                                     <Mail className="hidden h-4 w-4 shrink-0 text-warn sm:block" />
-                                    <p className="flex-1 text-sm leading-5 text-ink-2">
-                                        <span className="font-medium text-ink">Please verify your email.</span> We sent a link to{" "}
+                                    <p className="flex-1 text-[15px] leading-[22px] text-ink-2">
+                                        <span className="font-medium text-ink">Confirm your email.</span> We sent a link to{" "}
                                         <span className="font-medium text-ink">{user?.email}</span>. You can keep using Offerra in the meantime.
                                     </p>
                                     <Button size="sm" loading={resending} onClick={handleResendVerification} className="self-start sm:self-auto">

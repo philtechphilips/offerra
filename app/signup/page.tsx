@@ -1,143 +1,66 @@
 "use client";
 
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { Mail, User } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/app/lib/api";
+import { errorMessage } from "@/app/lib/errors";
 import { useAuthStore } from "@/app/store/authStore";
-import { toast } from "sonner";
-import {
-    AuthHeading,
-    AuthShell,
-    Checkbox,
-    Field,
-    FormError,
-    GoogleButton,
-    OrDivider,
-    PasswordField,
-    SubmitButton,
-} from "@/components/auth/AuthShell";
+import { AuthHeading, AuthShell, Field, FormError, PasswordField, SubmitButton, authLink } from "@/components/auth/AuthShell";
 
 export default function SignupPage() {
+    const router = useRouter();
+    const { setAuth, isLoggedIn, token, _hasHydrated } = useAuthStore();
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
-    const [agree, setAgree] = useState(true);
-    const [isLoading, setIsLoading] = useState(false);
+    const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const router = useRouter();
-    const { setAuth, isLoggedIn, token, _hasHydrated } = useAuthStore();
 
     useEffect(() => {
-        if (_hasHydrated && isLoggedIn && token) {
-            router.push("/dashboard");
-        }
+        if (_hasHydrated && isLoggedIn && token) router.replace("/dashboard");
     }, [_hasHydrated, isLoggedIn, token, router]);
 
-    const handleSignup = async (e: React.FormEvent) => {
+    const submit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!agree) {
-            setError("Please accept the Terms and Privacy Policy to continue.");
-            return;
-        }
-        setIsLoading(true);
+        setBusy(true);
         setError("");
         try {
-            const response = await api.post("/register", {
-                name,
-                email,
-                password,
-                password_confirmation: password,
-            });
-            const data = response.data ?? {};
-            if (!data.user || !data.access_token) {
-                throw new Error("Unexpected sign-up response.");
-            }
+            const { data } = await api.post("/register", { name: name.trim(), email: email.trim(), password, password_confirmation: password });
             setAuth(data.user, data.access_token);
-            toast.success("Account created! Welcome to Offerra.");
-            router.push("/dashboard");
-        } catch (err: any) {
-            setError(err.response?.data?.message || "Registration failed. Please try again.");
-        } finally {
-            setIsLoading(false);
+        } catch (err) {
+            setError(errorMessage(err, "Your account wasn’t created. Try again."));
+            setBusy(false);
         }
-    };
-
-    const handleGoogle = () => {
-        toast.info("Google sign-up is coming soon.");
     };
 
     return (
-        <AuthShell mode="signup">
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-                <AuthHeading title="Create your account" subtitle="Free to start. Takes less than a minute." />
-
-                <form onSubmit={handleSignup} className="space-y-5">
-                    {error && <FormError>{error}</FormError>}
-
-                    <Field
-                        label="Full name"
-                        icon={<User className="h-4 w-4" />}
-                        type="text"
-                        placeholder="Your name"
-                        value={name}
-                        onChange={setName}
-                        autoComplete="name"
-                        required
-                    />
-
-                    <Field
-                        label="Email"
-                        icon={<Mail className="h-4 w-4" />}
-                        type="email"
-                        placeholder="you@example.com"
-                        value={email}
-                        onChange={setEmail}
-                        autoComplete="email"
-                        required
-                    />
-
-                    <PasswordField
-                        label="Password"
-                        value={password}
-                        onChange={setPassword}
-                        show={showPassword}
-                        onToggle={() => setShowPassword((s) => !s)}
-                        autoComplete="new-password"
-                        placeholder="At least 8 characters"
-                    />
-
-                    <Checkbox checked={agree} onChange={setAgree}>
-                        I agree to the{" "}
-                        <Link href="/terms" className="font-medium text-ink underline underline-offset-2">
-                            Terms
-                        </Link>{" "}
-                        and{" "}
-                        <Link href="/privacy" className="font-medium text-ink underline underline-offset-2">
-                            Privacy Policy
-                        </Link>
-                        .
-                    </Checkbox>
-
-                    <SubmitButton loading={isLoading} loadingLabel="Creating account…">
-                        Create account
-                    </SubmitButton>
-                </form>
-
-                <OrDivider />
-
-                <GoogleButton onClick={handleGoogle} label="Sign up with Google" />
-
-                <p className="mt-8 text-sm leading-5 text-ink-3">
-                    Already have an account?{" "}
-                    <Link href="/login" className="font-medium text-brand underline-offset-4 hover:underline">
-                        Sign in
+        <AuthShell headline={["Your next offer", "starts here."]} signature={name.trim() || undefined}>
+            <AuthHeading title="Start your search" subtitle="Free, and no card needed." />
+            <form onSubmit={submit} className="space-y-6">
+                {error && <FormError>{error}</FormError>}
+                <Field label="Full name" required autoFocus autoComplete="name" maxLength={80} placeholder="Tolu Adeyemi" value={name} onChange={setName} />
+                <Field label="Email" type="email" required autoComplete="email" placeholder="you@example.com" value={email} onChange={setEmail} />
+                <PasswordField value={password} onChange={setPassword} autoComplete="new-password" minLength={8} hint="At least 8 characters." />
+                <SubmitButton loading={busy}>Create my account</SubmitButton>
+                <p className="text-[15px] leading-[23px] text-ink-3">
+                    By creating an account you agree to the{" "}
+                    <Link href="/terms" className="text-ink underline underline-offset-2 hover:text-brand">
+                        terms
+                    </Link>{" "}
+                    and{" "}
+                    <Link href="/privacy" className="text-ink underline underline-offset-2 hover:text-brand">
+                        privacy policy
                     </Link>
+                    .
                 </p>
-            </motion.div>
+            </form>
+            <p className="mt-8 text-base text-ink-3">
+                Already have one?{" "}
+                <Link href="/login" className={authLink}>
+                    Log in
+                </Link>
+            </p>
         </AuthShell>
     );
 }

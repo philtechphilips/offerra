@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: ['/dashboard/', '/api/'],
     },
-    sitemap: 'https://offerra.ai/sitemap.xml',
+    sitemap: 'https://offerra.click/sitemap.xml',
   };
 }

@@ -46,23 +46,30 @@ export function nextStep(job: JobApplication): NextStep {
                 : diff === 1
                   ? "tomorrow"
                   : diff < 0
-                    ? `${Math.abs(diff)}d overdue`
+                    ? `${Math.abs(diff)} ${Math.abs(diff) === 1 ? "day" : "days"} late`
                     : diff < 7
                       ? follow.toLocaleDateString(undefined, { weekday: "long" })
                       : follow.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-        const label = job.follow_up_note ? `${job.follow_up_note} · ${when}` : `Follow up ${when}`;
+        const label = job.follow_up_note ? `${job.follow_up_note}, ${when}` : `Follow up ${when}`;
         return { label, icon: job.status === "interview" ? CalendarDays : Bell, tone: diff < 0 ? "overdue" : diff <= 2 ? "due" : "default" };
     }
     switch (job.status) {
         case "tracking":
-            return { label: "Tailor CV", icon: Sparkles, tone: "default" };
+            return { label: "Tailor your CV", icon: Sparkles, tone: "default" };
         case "applied":
-            return { label: "Waiting on reply", icon: Clock, tone: "default" };
+            return { label: "Waiting to hear back", icon: Clock, tone: "default" };
         case "interview":
-            return { label: "Prep your STAR stories", icon: CalendarDays, tone: "default" };
+            return { label: "Practise for it", icon: CalendarDays, tone: "default" };
         case "offer":
-            return { label: "Sign in DocSign", icon: PenLine, tone: "default" };
+            return { label: "Read it and sign", icon: PenLine, tone: "default" };
         default:
             return { label: "Ask for feedback", icon: MessageCircleQuestion, tone: "default" };
     }
+}
+
+/** Where the job is, in a few words. */
+export function jobPlace(job: Pick<JobApplication, "is_remote" | "location">) {
+    const place = job.location && !["Not specified", "Unknown"].includes(job.location) ? job.location : "";
+    if (!job.is_remote) return place;
+    return place && !/remote/i.test(place) ? `Remote, ${place}` : "Remote";
 }

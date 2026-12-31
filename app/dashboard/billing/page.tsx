@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { cn } from "@/app/lib/utils";
 import api from "@/app/lib/api";
 import { useAuthStore } from "@/app/store/authStore";
-import { Button, Card, CardHead, Chip, EmptyState, PageHead, Segmented } from "@/components/dashboard/ui";
+import { Button, Card, CardHead, Chip, EmptyState, PageHead, Segmented, StatStrip } from "@/components/dashboard/ui";
 
 interface Plan {
     id: string;
@@ -32,9 +32,9 @@ interface Usage {
 }
 
 const USAGE_TILES: { key: keyof Omit<Usage, "since">; label: string }[] = [
-    { key: "cv_optimisations", label: "CV optimisations" },
-    { key: "letters_and_proposals", label: "Cover letters & proposals" },
-    { key: "practice_sessions", label: "Practice sessions" },
+    { key: "cv_optimisations", label: "CVs tailored" },
+    { key: "letters_and_proposals", label: "Letters and proposals" },
+    { key: "practice_sessions", label: "Practice sets" },
     { key: "documents_signed", label: "Documents signed" },
 ];
 
@@ -58,13 +58,13 @@ function BillingSkeleton() {
     return (
         <div className="space-y-6">
             <div className="space-y-2 pt-3">
-                <div className="h-9 w-40 animate-pulse rounded-lg bg-white" />
-                <div className="h-4 w-64 animate-pulse rounded bg-white" />
+                <div className="h-9 w-40 animate-pulse rounded-lg bg-soft" />
+                <div className="h-4 w-64 animate-pulse rounded bg-soft" />
             </div>
-            <div className="h-[170px] animate-pulse rounded-2xl bg-white" />
+            <div className="h-[170px] animate-pulse rounded-2xl bg-soft" />
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {[0, 1, 2, 3].map((i) => (
-                    <div key={i} className="h-[120px] animate-pulse rounded-2xl bg-white" />
+                    <div key={i} className="h-[120px] animate-pulse rounded-2xl bg-soft" />
                 ))}
             </div>
         </div>
@@ -246,27 +246,17 @@ function BillingContent() {
     if (isLoading || !billingStatusLoaded) return <BillingSkeleton />;
 
     const usageTiles = (caption: string) => (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {USAGE_TILES.map((t) => (
-                <Card key={t.key} className="p-5">
-                    <div className="text-sm leading-5 text-ink-3">{t.label}</div>
-                    <div className="mt-1.5 text-[28px] font-medium leading-9 tracking-[-0.02em] text-ink">
-                        {usage ? usage[t.key].toLocaleString() : "—"}
-                    </div>
-                    <div className="mt-1 text-[13px] font-medium leading-[18px] text-ok">{caption}</div>
-                </Card>
-            ))}
-        </div>
+        <StatStrip items={USAGE_TILES.map((t) => ({ label: t.label, value: usage ? usage[t.key].toLocaleString() : "0", note: caption }))} />
     );
 
     const invoices = (
-        <Card className={cn(transactions.length === 0 ? "" : "overflow-hidden")}>
+        <Card className={cn(transactions.length === 0 ? "border-0 bg-soft" : "overflow-hidden")}>
             {transactions.length === 0 ? (
                 <EmptyState
                     icon={CreditCard}
-                    title="No invoices yet"
-                    body="You haven't been charged. Invoices will appear here if that changes."
-                    className="py-8"
+                    title="Nothing to pay"
+                    body="You haven’t been charged. If that ever changes, your invoices will be here."
+                    className="py-12"
                 />
             ) : (
                 <>
@@ -279,27 +269,22 @@ function BillingContent() {
 
     if (isFreeMode) {
         return (
-            <div className="space-y-6 pb-16">
-                <PageHead title="Billing" subtitle="Your plan, usage and invoices." />
+            <div className="space-y-10">
+                <PageHead title="Billing" subtitle="Your plan, what you’ve used and anything you’ve paid." />
 
-                <div className="flex flex-col gap-6 rounded-2xl bg-night p-7 text-white sm:flex-row sm:items-center">
-                    <div className="min-w-0 flex-1 space-y-2.5">
-                        <Chip tone="dark" icon={Sparkles}>
-                            Current plan
-                        </Chip>
-                        <h2 className="text-[22px] font-medium leading-7 tracking-[-0.01em]">Free beta — every feature unlocked</h2>
-                        <p className="max-w-[540px] text-sm leading-[21px] text-white/70">
-                            No card, no credits, no caps while we polish pricing. We&apos;ll give you plenty of notice
-                            before anything changes.
-                        </p>
+                <section className="grid overflow-hidden rounded-[26px] bg-brand text-white md:grid-cols-[minmax(0,1fr)_300px]">
+                    <div className="p-7 sm:p-11">
+                        <p className="text-[17px] text-white/85">Your plan</p>
+                        <h2 className="mt-2 font-display text-[34px] font-medium leading-[40px] tracking-[-0.035em] sm:text-[44px] sm:leading-[50px]">Free, all of it</h2>
+                        <p className="mt-3 max-w-[480px] text-[17px] leading-[27px] text-white/85">No card, no credits, no limits while Offerra is in beta. You’ll hear from us well before that changes.</p>
                     </div>
-                    <div className="shrink-0 sm:text-right">
-                        <div className="text-[40px] font-medium leading-[44px] tracking-[-0.02em]">$0</div>
-                        <div className="text-[13px] text-white/60">per month</div>
+                    <div className="flex flex-col justify-end border-t border-white/20 p-7 sm:p-11 md:border-l md:border-t-0">
+                        <p className="font-display text-[60px] font-medium leading-none tracking-[-0.045em]">$0</p>
+                        <p className="mt-2 text-[17px] text-white/85">a month</p>
                     </div>
-                </div>
+                </section>
 
-                {usageTiles("Unlimited during beta")}
+                {usageTiles("No limit in beta")}
 
                 {invoices}
             </div>
@@ -309,7 +294,7 @@ function BillingContent() {
     const credits = user?.credits ?? 0;
 
     return (
-        <div className="space-y-6 pb-16">
+        <div className="space-y-10">
             <PageHead
                 title="Billing"
                 subtitle="Your plan, usage and invoices."
@@ -325,11 +310,9 @@ function BillingContent() {
                 }
             />
 
-            <div className="flex flex-col gap-6 rounded-2xl bg-night p-7 text-white sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-6 rounded-[26px] bg-night p-7 text-white sm:flex-row sm:items-center sm:p-10">
                 <div className="min-w-0 flex-1 space-y-2.5">
-                    <Chip tone="dark" icon={Sparkles}>
-                        Current plan
-                    </Chip>
+                    <p className="text-base text-white/75">Your plan</p>
                     <h2 className="text-[22px] font-medium leading-7 tracking-[-0.01em]">{user?.plan?.name || "Pay as you go"}</h2>
                     <p className="max-w-[540px] text-sm leading-[21px] text-white/70">
                         Credits power CV matching, rewrites, cover letters, proposals and practice. They never expire.
@@ -337,7 +320,7 @@ function BillingContent() {
                 </div>
                 <div className="shrink-0 sm:text-right">
                     <div className="text-[40px] font-medium leading-[44px] tracking-[-0.02em]">{credits.toLocaleString()}</div>
-                    <div className="text-[13px] text-white/60">credits left</div>
+                    <div className="text-sm text-white/60">credits left</div>
                 </div>
             </div>
 
@@ -370,20 +353,20 @@ function BillingContent() {
                                     <span className={cn("text-[15px] font-semibold", selected ? "text-brand-deep" : "text-ink")}>{plan.name}</span>
                                     {plan.is_popular && <Chip tone="blue">Best value</Chip>}
                                 </div>
-                                {plan.description && <p className="mt-1 text-[13px] leading-[18px] text-ink-3">{plan.description}</p>}
+                                {plan.description && <p className="mt-1 text-sm leading-5 text-ink-3">{plan.description}</p>}
                                 <div className="mt-4 flex items-baseline gap-2">
                                     <span className="text-[28px] font-medium leading-9 tracking-[-0.02em] text-ink">{money(getPrice(plan))}</span>
-                                    <span className="text-[13px] text-ink-3">{plan.credits.toLocaleString()} credits</span>
+                                    <span className="text-sm text-ink-3">{plan.credits.toLocaleString()} credits</span>
                                 </div>
                                 <ul className="mt-4 flex-1 space-y-2.5 border-t border-line pt-4">
                                     {(plan.features ?? []).map((feature) => (
-                                        <li key={feature} className="flex items-start gap-2.5 text-[13px] leading-[18px] text-ink-2">
+                                        <li key={feature} className="flex items-start gap-2.5 text-sm leading-5 text-ink-2">
                                             <Check className={cn("mt-px h-4 w-4 shrink-0", selected ? "text-brand" : "text-ok")} />
                                             {feature}
                                         </li>
                                     ))}
                                     {(plan.not_included ?? []).map((feature) => (
-                                        <li key={feature} className="flex items-start gap-2.5 text-[13px] leading-[18px] text-ink-4">
+                                        <li key={feature} className="flex items-start gap-2.5 text-sm leading-5 text-ink-4">
                                             <span className="mt-[7px] h-1 w-4 shrink-0 rounded-full bg-line-strong" />
                                             {feature}
                                         </li>
@@ -416,11 +399,11 @@ function BillingContent() {
                         </dl>
                     </div>
                     <div className="space-y-3.5 rounded-xl bg-soft p-4">
-                        <div className="flex items-start gap-2.5 text-[13px] leading-[18px] text-ink-2">
+                        <div className="flex items-start gap-2.5 text-sm leading-5 text-ink-2">
                             <ShieldCheck className="mt-px h-4 w-4 shrink-0 text-ok" />
                             Encrypted checkout via {region === "nigeria" ? "Paystack" : "Stripe/Polar"}. Card details never touch our servers.
                         </div>
-                        <div className="flex items-start gap-2.5 text-[13px] leading-[18px] text-ink-2">
+                        <div className="flex items-start gap-2.5 text-sm leading-5 text-ink-2">
                             <Clock className="mt-px h-4 w-4 shrink-0 text-ink-4" />
                             Credits never expire.
                         </div>
@@ -476,7 +459,7 @@ function BillingContent() {
                                             </td>
                                             <td
                                                 className={cn(
-                                                    "whitespace-nowrap px-5 py-3 text-right font-mono text-[13px] font-medium",
+                                                    "whitespace-nowrap px-5 py-3 text-right tabular-nums text-sm font-medium",
                                                     amount > 0 ? "text-ok" : amount < 0 ? "text-ink" : "text-ink-4"
                                                 )}
                                             >
@@ -522,7 +505,7 @@ function PaymentsTable({ transactions }: { transactions: any[] }) {
                             </td>
                             <td className="px-5 py-3">
                                 {tx?.reference && (
-                                    <code className="rounded-md bg-soft px-1.5 py-0.5 font-mono text-xs text-ink-3" title={String(tx.reference)}>
+                                    <code className="rounded-md bg-soft px-1.5 py-0.5 tabular-nums text-xs text-ink-3" title={String(tx.reference)}>
                                         {String(tx.reference).substring(0, 10)}…
                                     </code>
                                 )}

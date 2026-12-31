@@ -60,7 +60,7 @@ export const DynamicCVRenderer = ({ data, depth = 0 }: { data: any; depth?: numb
                     const colSpan = (isFullWidthText || isComplex) && depth === 0 ? "md:col-span-2" : "";
                     return (
                         <div key={key} className={cn("space-y-1", colSpan)}>
-                            <div className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-4">{humanise(key)}</div>
+                            <div className="text-[15px] font-medium text-ink">{humanise(key)}</div>
                             <DynamicCVRenderer data={value} depth={depth + 1} />
                         </div>
                     );
@@ -103,7 +103,7 @@ export default function CVPreviewModal({ cv, onClose }: CVPreviewModalProps) {
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.97, y: 12 }}
                         transition={{ duration: 0.16 }}
-                        className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_24px_60px_-20px_rgba(29,29,39,0.35)]"
+                        className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-white"
                     >
                         <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
                             <div className="flex min-w-0 items-center gap-3">
@@ -114,7 +114,7 @@ export default function CVPreviewModal({ cv, onClose }: CVPreviewModalProps) {
                                     <h2 className="truncate text-base font-semibold leading-[22px] text-ink">
                                         {cv.profile_name || cv.filename || "Resume preview"}
                                     </h2>
-                                    <p className="truncate text-[13px] leading-[18px] text-ink-3">
+                                    <p className="truncate text-sm leading-5 text-ink-3">
                                         {cv.profile_name && cv.filename ? cv.filename : "What AI reads from this resume"}
                                     </p>
                                 </div>

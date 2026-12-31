@@ -86,6 +86,7 @@ interface JobState {
     meta: PaginationMeta | null;
     stats: JobStats;
     isLoading: boolean;
+    hasLoaded: boolean;
     isLoadingMore: boolean;
     isLoadingStats: boolean;
     search: string;
@@ -103,6 +104,7 @@ export const useJobStore = create<JobState>()((set, get) => ({
     meta: null,
     stats: EMPTY_STATS,
     isLoading: false,
+    hasLoaded: false,
     isLoadingMore: false,
     isLoadingStats: false,
     search: '',
@@ -113,7 +115,7 @@ export const useJobStore = create<JobState>()((set, get) => ({
         set({ isLoading: true });
 
         try {
-            const params: Record<string, string> = { page: '1', per_page: '15' };
+            const params: Record<string, string> = { page: '1', per_page: '200' };
             if (search) params.search = search;
             if (statusFilter && statusFilter !== 'all') params.status = statusFilter;
 
@@ -123,6 +125,7 @@ export const useJobStore = create<JobState>()((set, get) => ({
                 jobs: data,
                 meta: response.data?.meta ?? null,
                 isLoading: false,
+                hasLoaded: true,
             });
 
             // Refresh stats alongside the list so totals stay in sync.
@@ -194,8 +197,9 @@ export const useJobStore = create<JobState>()((set, get) => ({
             // Refresh aggregate counts so dashboard / sidebar reflect the new status.
             get().fetchStats();
         } catch (err) {
-            // Revert on failure
+            // Put it back, and let the caller say so.
             set({ jobs: previousJobs });
+            throw err;
         }
     },
 }));

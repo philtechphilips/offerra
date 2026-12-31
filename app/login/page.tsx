@@ -1,121 +1,68 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { Mail } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import api from "@/app/lib/api";
+import { errorMessage } from "@/app/lib/errors";
 import { useAuthStore } from "@/app/store/authStore";
-import { toast } from "sonner";
-import {
-    AuthHeading,
-    AuthShell,
-    Checkbox,
-    Field,
-    FormError,
-    GoogleButton,
-    OrDivider,
-    PasswordField,
-    SubmitButton,
-} from "@/components/auth/AuthShell";
+import { AuthHeading, AuthShell, Field, FormError, PasswordField, SubmitButton, authLink } from "@/components/auth/AuthShell";
+
+/** Where to go after logging in: the page someone was trying to open, if it is one of ours. */
+function destination() {
+    const next = new URLSearchParams(window.location.search).get("next") ?? "";
+    return /^\/(dashboard|admin)(\/|\?|$)/.test(next) ? next : "/dashboard";
+}
 
 export default function LoginPage() {
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [showPassword, setShowPassword] = useState(false);
-    const [rememberMe, setRememberMe] = useState(true);
-    const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState("");
     const router = useRouter();
     const { setAuth, isLoggedIn, token, _hasHydrated } = useAuthStore();
+    const [email, setEmail] = useState("");
+    const [password, setPassword] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
 
     useEffect(() => {
-        if (_hasHydrated && isLoggedIn && token) {
-            router.push("/dashboard");
-        }
+        if (_hasHydrated && isLoggedIn && token) router.replace(destination());
     }, [_hasHydrated, isLoggedIn, token, router]);
 
-    const handleLogin = async (e: React.FormEvent) => {
+    const submit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setIsLoading(true);
+        setBusy(true);
         setError("");
         try {
-            const response = await api.post("/login", { email, password });
-            const data = response.data ?? {};
-            if (!data.user || !data.access_token) {
-                throw new Error("Unexpected sign-in response.");
-            }
+            const { data } = await api.post("/login", { email: email.trim(), password });
             setAuth(data.user, data.access_token);
-            toast.success("Signed in successfully.");
-            router.push("/dashboard");
-        } catch (err: any) {
-            setError(err.response?.data?.message || "Invalid credentials. Please try again.");
-        } finally {
-            setIsLoading(false);
+        } catch (err) {
+            setError(errorMessage(err, "That email and password don’t match. Try again."));
+            setBusy(false);
         }
-    };
-
-    const handleGoogle = () => {
-        toast.info("Google sign-in is coming soon.");
     };
 
     return (
-        <AuthShell mode="signin">
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-                <AuthHeading title="Sign in" subtitle="Welcome back. Pick up where you left off." />
-
-                <form onSubmit={handleLogin} className="space-y-5">
-                    {error && <FormError>{error}</FormError>}
-
-                    <Field
-                        label="Email"
-                        icon={<Mail className="h-4 w-4" />}
-                        type="email"
-                        placeholder="you@example.com"
-                        value={email}
-                        onChange={setEmail}
-                        autoComplete="email"
-                        required
-                    />
-
-                    <PasswordField
-                        label="Password"
-                        value={password}
-                        onChange={setPassword}
-                        show={showPassword}
-                        onToggle={() => setShowPassword((s) => !s)}
-                        autoComplete="current-password"
-                        rightLabel={
-                            <Link
-                                href="/forgot-password"
-                                className="text-[13px] font-medium leading-[18px] text-brand underline-offset-4 hover:underline"
-                            >
-                                Forgot password?
-                            </Link>
-                        }
-                    />
-
-                    <Checkbox checked={rememberMe} onChange={setRememberMe}>
-                        Remember me
-                    </Checkbox>
-
-                    <SubmitButton loading={isLoading} loadingLabel="Signing in…">
-                        Sign in
-                    </SubmitButton>
-                </form>
-
-                <OrDivider />
-
-                <GoogleButton onClick={handleGoogle} />
-
-                <p className="mt-8 text-sm leading-5 text-ink-3">
-                    Don&apos;t have an account?{" "}
-                    <Link href="/signup" className="font-medium text-brand underline-offset-4 hover:underline">
-                        Sign up
-                    </Link>
-                </p>
-            </motion.div>
+        <AuthShell headline={["Right where", "you left it."]} signature="Tolu Adeyemi">
+            <AuthHeading title="Welcome back" subtitle="Log in to pick up your search." />
+            <form onSubmit={submit} className="space-y-6">
+                {error && <FormError>{error}</FormError>}
+                <Field label="Email" type="email" required autoFocus autoComplete="email" placeholder="you@example.com" value={email} onChange={setEmail} />
+                <PasswordField
+                    value={password}
+                    onChange={setPassword}
+                    autoComplete="current-password"
+                    aside={
+                        <Link href="/forgot-password" className={`text-[15px] ${authLink}`}>
+                            Forgot it?
+                        </Link>
+                    }
+                />
+                <SubmitButton loading={busy}>Log in</SubmitButton>
+            </form>
+            <p className="mt-8 text-base text-ink-3">
+                New here?{" "}
+                <Link href="/signup" className={authLink}>
+                    Create a free account
+                </Link>
+            </p>
         </AuthShell>
     );
 }

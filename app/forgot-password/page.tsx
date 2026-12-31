@@ -1,88 +1,61 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowLeft, Mail, MailCheck } from "lucide-react";
-import { AuthHeading, AuthResult, AuthShell, Field, SubmitButton } from "@/components/auth/AuthShell";
+import { useState } from "react";
 import api from "@/app/lib/api";
-import { toast } from "sonner";
+import { errorMessage } from "@/app/lib/errors";
+import { Button } from "@/components/dashboard/ui";
+import { AuthHeading, AuthResult, AuthShell, Field, FormError, SubmitButton, authLink } from "@/components/auth/AuthShell";
 
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
-    const [isSent, setIsSent] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [sent, setSent] = useState(false);
+    const [error, setError] = useState("");
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const submit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setIsLoading(true);
-
+        setBusy(true);
+        setError("");
         try {
-            await api.post("/forgot-password", { email });
-            setIsSent(true);
-            toast.success("If we find your email, we'll send a reset link shortly.");
-        } catch (err: any) {
-            toast.error(err.response?.data?.message || "Something went wrong. Please try again.");
+            await api.post("/forgot-password", { email: email.trim() });
+            setSent(true);
+        } catch (err) {
+            setError(errorMessage(err));
         } finally {
-            setIsLoading(false);
+            setBusy(false);
         }
     };
 
-    if (isSent) {
-        return (
-            <AuthShell mode="signin">
-                <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-                    <AuthResult
-                        icon={MailCheck}
-                        title="Check your email"
-                        action={
-                            <Link
-                                href="/login"
-                                className="flex h-[46px] w-full items-center justify-center rounded-[10px] border border-line-strong bg-white text-sm font-medium text-ink transition-colors hover:bg-soft"
-                            >
-                                Back to sign in
-                            </Link>
-                        }
-                    >
-                        If there&apos;s an account for <span className="font-medium text-ink">{email}</span>, we&apos;ll send a
-                        reset link shortly. Check your inbox and spam folder.
-                    </AuthResult>
-                </motion.div>
-            </AuthShell>
-        );
-    }
-
     return (
-        <AuthShell mode="signin">
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-                <Link
-                    href="/login"
-                    className="mb-8 inline-flex items-center gap-1.5 text-[13px] font-medium leading-[18px] text-ink-3 transition-colors hover:text-ink"
+        <AuthShell headline={["Right where", "you left it."]} signature="Tolu Adeyemi">
+            {sent ? (
+                <AuthResult
+                    title="Check your inbox"
+                    action={
+                        <Button size="lg" href="/login" className="h-[54px] w-full rounded-[14px]">
+                            Back to log in
+                        </Button>
+                    }
                 >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to sign in
-                </Link>
-                <AuthHeading
-                    title="Forgot your password?"
-                    subtitle="Enter your email and we'll send you a link to reset it."
-                />
-
-                <form onSubmit={handleSubmit} className="space-y-5">
-                    <Field
-                        label="Email"
-                        icon={<Mail className="h-4 w-4" />}
-                        type="email"
-                        placeholder="you@example.com"
-                        value={email}
-                        onChange={setEmail}
-                        autoComplete="email"
-                        required
-                    />
-                    <SubmitButton loading={isLoading} loadingLabel="Sending link…">
-                        Send reset link
-                    </SubmitButton>
-                </form>
-            </motion.div>
+                    If <span className="text-ink">{email}</span> has an account, a reset link is on its way. It can take a minute, and sometimes lands in spam.
+                </AuthResult>
+            ) : (
+                <>
+                    <AuthHeading title="Forgot your password?" subtitle="It happens. Tell us your email and we’ll send a link to set a new one." />
+                    <form onSubmit={submit} className="space-y-6">
+                        {error && <FormError>{error}</FormError>}
+                        <Field label="Email" type="email" required autoFocus autoComplete="email" placeholder="you@example.com" value={email} onChange={setEmail} />
+                        <SubmitButton loading={busy}>Send me the link</SubmitButton>
+                    </form>
+                    <p className="mt-8 text-base text-ink-3">
+                        Remembered it?{" "}
+                        <Link href="/login" className={authLink}>
+                            Log in
+                        </Link>
+                    </p>
+                </>
+            )}
         </AuthShell>
     );
 }

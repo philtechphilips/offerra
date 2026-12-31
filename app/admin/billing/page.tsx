@@ -61,7 +61,7 @@ function Switch({ checked, onChange, label, id }: { checked: boolean; onChange: 
 function Field({ label, htmlFor, children }: { label: ReactNode; htmlFor: string; children: ReactNode }) {
     return (
         <div className="min-w-0 space-y-1.5">
-            <label htmlFor={htmlFor} className="block text-[13px] font-medium leading-[18px] text-ink-2">
+            <label htmlFor={htmlFor} className="block text-sm font-medium leading-[18px] text-ink-2">
                 {label}
             </label>
             {children}
@@ -243,10 +243,10 @@ export default function AdminBilling() {
                                                     </Chip>
                                                 )}
                                             </div>
-                                            {plan.description && <p className="text-[13px] leading-[18px] text-ink-3">{plan.description}</p>}
+                                            {plan.description && <p className="text-sm leading-5 text-ink-3">{plan.description}</p>}
                                         </div>
                                         <div className="flex shrink-0 items-center gap-2">
-                                            <span className="hidden text-[13px] text-ink-3 sm:inline">Active</span>
+                                            <span className="hidden text-sm text-ink-3 sm:inline">Active</span>
                                             <Switch
                                                 checked={plan.is_active}
                                                 onChange={() => toggleStatus(plan)}
@@ -271,7 +271,7 @@ export default function AdminBilling() {
                                     <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                                         <ul className="min-w-0 space-y-1.5">
                                             {(plan.features ?? []).slice(0, 3).map((f, i) => (
-                                                <li key={i} className="flex items-start gap-2 text-[13px] leading-[18px] text-ink-2">
+                                                <li key={i} className="flex items-start gap-2 text-sm leading-5 text-ink-2">
                                                     <Check className="mt-px h-4 w-4 shrink-0 text-ok" />
                                                     <span className="min-w-0">{f}</span>
                                                 </li>
